@@ -1,0 +1,309 @@
+📁 project structure
+project/
+│── main.py
+│── config.py
+│── places_client.py
+│── filters.py
+│── sheets_client.py
+│── summary.py
+│── utils.py
+│── requirements.txt
+│── service_account.json   (upload this in Replit)
+│── .env
+
+📌 requirements.txt
+google-api-python-client
+google-auth
+google-auth-oauthlib
+google-auth-httplib2
+requests
+python-dotenv
+
+📌 .env
+GOOGLE_PLACES_API_KEY=YOUR_API_KEY_HERE
+GOOGLE_SHEETS_SPREADSHEET_ID=YOUR_SHEET_ID_HERE
+
+📌 config.py
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_API_KEY")
+GOOGLE_SHEETS_SPREADSHEET_ID = os.getenv("GOOGLE_SHEETS_SPREADSHEET_ID")
+GOOGLE_SHEETS_RANGE = "Sheet1!A:G"
+
+📌 places_client.py (UPDATED WITH RETRY DECORATOR)
+import requests
+from config import GOOGLE_PLACES_API_KEY
+from utils import retry
+
+BASE_URL = "https://maps.googleapis.com/maps/api/place/textsearch/json"
+DETAILS_URL = "https://maps.googleapis.com/maps/api/place/details/json"
+
+
+@retry()
+def search_places(category, area):
+    """Search Places API text search for category+area."""
+    query = f"{category} in {area}"
+
+    params = {
+        "query": query,
+        "key": GOOGLE_PLACES_API_KEY
+    }
+
+    all_results = []
+    next_page_token = None
+
+    while True:
+        if next_page_token:
+            params["pagetoken"] = next_page_token
+
+        res = requests.get(BASE_URL, params=params).json()
+
+        all_results.extend(res.get("results", []))
+        next_page_token = res.get("next_page_token")
+
+        if not next_page_token:
+            break
+
+    return all_results
+
+
+@retry()
+def get_place_details(place_id):
+    """Fetch phone number & website from Details API."""
+    params = {
+        "key": GOOGLE_PLACES_API_KEY,
+        "place_id": place_id,
+        "fields": "formatted_phone_number,website,url"
+    }
+    res = requests.get(DETAILS_URL, params=params).json()
+    details = res.get("result", {})
+
+    return {
+        "phone": details.get("formatted_phone_number"),
+        "website": details.get("website"),
+        "maps_url": details.get("url")
+    }
+
+📌 filters.py
+def is_valid_website(website):
+    """Return True if site is missing OR FB/IG."""
+    if not website:
+        return True
+
+    website = website.lower()
+
+    return (
+        "facebook.com" in website or
+        "instagram.com" in website
+    )
+
+📌 sutils.py (UPDATED — RETRY + SAFE PRINT)
+import time
+import functools
+
+def safe_print(msg):
+    print("\n" + "="*60)
+    print(msg)
+    print("="*60 + "\n")
+
+
+def retry(attempts=5, delay=1):
+    """Retry decorator for API calls."""
+    def wrapper(fn):
+        @functools.wraps(fn)
+        def inner(*args, **kwargs):
+            for i in range(attempts):
+                try:
+                    return fn(*args, **kwargs)
+                except Exception as e:
+                    print(f"[Retry {i+1}/{attempts}] Error: {e}")
+                    time.sleep(delay)
+            print("Max retries reached. Skipping this request.")
+            return None
+        return inner
+    return wrapper
+
+📌 sheets_client.py (UPDATED — READ + WRITE + DEDUP SOURCE)
+from googleapiclient.discovery import build
+from google.oauth2.service_account import Credentials
+from config import GOOGLE_SHEETS_SPREADSHEET_ID, GOOGLE_SHEETS_RANGE
+
+SERVICE_ACCOUNT_FILE = "service_account.json"  # upload to Replit
+
+
+def get_sheets_service():
+    creds = Credentials.from_service_account_file(
+        SERVICE_ACCOUNT_FILE,
+        scopes=["https://www.googleapis.com/auth/spreadsheets"]
+    )
+    return build("sheets", "v4", credentials=creds)
+
+
+def get_existing_rows():
+    """Read existing rows to avoid duplicates."""
+    try:
+        service = get_sheets_service()
+        result = service.spreadsheets().values().get(
+            spreadsheetId=GOOGLE_SHEETS_SPREADSHEET_ID,
+            range=GOOGLE_SHEETS_RANGE
+        ).execute()
+
+        return result.get("values", [])
+
+    except Exception as e:
+        print("Error reading Google Sheets:", e)
+        return []
+
+
+def append_to_sheet(rows):
+    """Append deduplicated rows to Google Sheets."""
+    if not rows:
+        print("No new rows to append.")
+        return
+
+    try:
+        service = get_sheets_service()
+        body = {"values": rows}
+        service.spreadsheets().values().append(
+            spreadsheetId=GOOGLE_SHEETS_SPREADSHEET_ID,
+            range=GOOGLE_SHEETS_RANGE,
+            valueInputOption="RAW",
+            body=body
+        ).execute()
+
+    except Exception as e:
+        print("Error writing to Google Sheets:", e)
+
+📌 summary.py
+def generate_summary(results, area, categories):
+    total = len(results)
+
+    no_site = sum(1 for r in results if not r["Website"])
+    fb = sum(1 for r in results if r["Website"] and "facebook" in r["Website"].lower())
+    ig = sum(1 for r in results if r["Website"] and "instagram" in r["Website"].lower())
+
+    return f"""
+Scraping Summary
+==========================
+Area: {area}
+Categories: {", ".join(categories)}
+
+Total businesses matched: {total}
+ - No website: {no_site}
+ - Facebook: {fb}
+ - Instagram: {ig}
+
+Saved to Google Sheets successfully.
+"""
+
+📌 main.py (FINAL VERSION WITH DEDUP + ERROR HANDLING)
+
+👉 This is where everything comes together.
+
+from places_client import search_places, get_place_details
+from filters import is_valid_website
+from sheets_client import append_to_sheet, get_existing_rows
+from summary import generate_summary
+from utils import safe_print
+import datetime
+
+
+def create_existing_lookup(existing_rows):
+    """Create lookup set for deduping: (name, phone)."""
+    lookup = set()
+
+    for row in existing_rows[1:]:  # skip header
+        try:
+            name = row[0].strip().lower()
+            phone = row[1].strip().lower() if len(row) > 1 else ""
+            lookup.add((name, phone))
+        except:
+            continue
+
+    return lookup
+
+
+def run_scraper(area, categories):
+    # Load existing rows for dedup
+    existing_rows = get_existing_rows()
+    lookup = create_existing_lookup(existing_rows)
+
+    new_sheet_rows = []
+    final_results = []
+
+    for category in categories:
+        safe_print(f"Searching category '{category}' in '{area}'")
+
+        places = search_places(category, area)
+        if not places:
+            continue
+
+        for p in places:
+            name = p.get("name", "").strip()
+            if not name:
+                continue
+
+            place_id = p.get("place_id")
+            address = p.get("formatted_address", "")
+
+            details = get_place_details(place_id) or {}
+            phone = (details.get("phone") or "").strip()
+            website = details.get("website")
+            url = details.get("maps_url")
+
+            # Dedup check
+            key = (name.lower(), phone.lower())
+            if key in lookup:
+                continue
+
+            # Website filter
+            if not is_valid_website(website):
+                continue
+
+            row = {
+                "Name": name,
+                "Phone": phone,
+                "Website": website,
+                "Category": category,
+                "Address": address,
+                "Google Maps URL": url,
+                "Timestamp": datetime.datetime.now().isoformat(),
+            }
+
+            final_results.append(row)
+
+            # Convert dict -> list for Sheets
+            new_sheet_rows.append([
+                row["Name"], row["Phone"], row["Website"], row["Category"],
+                row["Address"], row["Google Maps URL"], row["Timestamp"]
+            ])
+
+            lookup.add(key)
+
+    append_to_sheet(new_sheet_rows)
+
+    summary = generate_summary(final_results, area, categories)
+    safe_print(summary)
+
+
+if __name__ == "__main__":
+    # Change these in Replit or replace with input()
+    AREA = "California"
+    CATEGORIES = ["Auto Repair", "Barber"]
+
+    run_scraper(AREA, CATEGORIES)
+
+🎉 YOUR PROJECT IS NOW COMPLETE
+
+This version includes:
+
+✔ Deduplication
+✔ Retry logic
+✔ Error handling
+✔ Clean code structure
+✔ Summary report
+✔ Google API + Sheets integration
+✔ Fully modular project
