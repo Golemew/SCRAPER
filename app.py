@@ -79,12 +79,12 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("### 3️⃣ Target Results")
     target_count = st.number_input(
-        "Number of businesses to find:",
+        "Number of qualified businesses to save:",
         min_value=10,
         max_value=5000,
         value=1000,
         step=50,
-        help="The scraper will keep searching until it finds this many businesses"
+        help="The scraper will keep searching until it SAVES this many businesses that pass all filters (phone + no website/FB/IG only)"
     )
     
     st.markdown("---")
@@ -167,7 +167,7 @@ if start_scraping:
                 progress_bar.progress(progress_value)
                 status_text.markdown(
                     f"**Round {search_round}:** Searching `{category}` in `{area}`... "
-                    f"({len(new_sheet_rows)}/{target_count} found)"
+                    f"**{len(new_sheet_rows)}/{target_count} saved** (scanned: {businesses_found}, filtered: {businesses_filtered})"
                 )
                 
                 # Search with variations to get different results each round
@@ -228,14 +228,14 @@ if start_scraping:
             
             # If we got very few new results this round, we might be exhausting the search
             if search_round > 1 and len(new_sheet_rows) < 10 * search_round:
-                st.warning(f"⚠️ Limited results available. Found {len(new_sheet_rows)} businesses after {search_round} rounds.")
+                st.warning(f"⚠️ Limited results available. Saved {len(new_sheet_rows)} qualified businesses after {search_round} rounds.")
                 break
         
         progress_bar.progress(1.0)
         if len(new_sheet_rows) >= target_count:
-            status_text.markdown(f"**✅ Target Reached!** Found {len(new_sheet_rows)} businesses")
+            status_text.markdown(f"**✅ Target Reached!** Saved {len(new_sheet_rows)} qualified businesses (scanned {businesses_found} total)")
         else:
-            status_text.markdown(f"**✅ Search Complete!** Found {len(new_sheet_rows)} businesses")
+            status_text.markdown(f"**✅ Search Complete!** Saved {len(new_sheet_rows)} qualified businesses (scanned {businesses_found} total)")
         
         if new_sheet_rows:
             with st.spinner("💾 Saving to Google Sheets..."):
