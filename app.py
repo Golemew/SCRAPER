@@ -108,11 +108,12 @@ with st.sidebar:
     st.markdown("### 📋 Filter Settings")
     st.info("""
     **Businesses saved must have:**
-    - ❌ No website listed, OR
+    - ✅ Phone number listed
+    - ❌ No website, OR
     - 📘 Only Facebook, OR  
     - 📷 Only Instagram
     
-    Regular websites are filtered out.
+    Businesses with regular websites or no phone are filtered out.
     """)
 
 if start_scraping:
@@ -198,6 +199,11 @@ if start_scraping:
                         continue
                     
                     if not should_keep_business(website):
+                        businesses_filtered += 1
+                        continue
+                    
+                    # Skip businesses without phone numbers
+                    if not phone:
                         businesses_filtered += 1
                         continue
                     
