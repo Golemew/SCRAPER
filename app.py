@@ -42,46 +42,11 @@ custom_css = """
 st.markdown(custom_css, unsafe_allow_html=True)
 
 if not GOOGLE_PLACES_API_KEY or not GOOGLE_SHEETS_SPREADSHEET_ID:
-    st.markdown("""
-    <div style='text-align: center; padding: 3rem;'>
-        <h1>⚠️ Configuration Required</h1>
-        <p style='font-size: 1.1rem; color: #666;'>
-            Your API keys are not set up yet. Please follow these steps:
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
-    
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        st.markdown("### 📋 Step 1: Add Secrets")
-        st.info("""
-        **In Replit, go to Secrets and add:**
-        
-        1. `GOOGLE_PLACES_API_KEY`
-           - Get from: Google Cloud Console → APIs
-        
-        2. `GOOGLE_SHEETS_SPREADSHEET_ID`
-           - Get from: Your Google Sheet URL
-        """)
-    
-    with col2:
-        st.markdown("### 🔐 Step 2: Share Your Sheet")
-        st.info("""
-        **Share your Google Sheet with:**
-        
-        ```
-        maps-scarper@maps-scrapper-479109
-        .iam.gserviceaccount.com
-        ```
-        
-        Give it **Editor** access
-        """)
-    
-    st.markdown("### 📁 Step 3: Service Account File")
-    st.success("✅ Service account file is already uploaded!")
-    
-    st.stop()
+    st.warning("""
+    ⚠️ **API Configuration Needed** - Add `GOOGLE_PLACES_API_KEY` and `GOOGLE_SHEETS_SPREADSHEET_ID` to Replit Secrets, 
+    then share your Google Sheet with: `maps-scarper@maps-scrapper-479109.iam.gserviceaccount.com`
+    """)
+    st.info("👇 You can still explore the interface below - scraping will be enabled once you add your API keys.")
 
 st.markdown("""
 <div class='main-header'>
