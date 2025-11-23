@@ -55,19 +55,6 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-st.markdown("""
-<div class='info-card'>
-    <h3>💡 How It Works</h3>
-    <p>Select business categories and a location, then we'll automatically:</p>
-    <ul>
-        <li>Search Google Places for matching businesses</li>
-        <li>Filter to show only those with missing websites or Facebook/Instagram only</li>
-        <li>Check for duplicates against your existing data</li>
-        <li>Save all results directly to your Google Sheet</li>
-    </ul>
-</div>
-""", unsafe_allow_html=True)
-
 with st.sidebar:
     st.markdown("# ⚙️ Search Configuration")
     
