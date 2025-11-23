@@ -77,7 +77,18 @@ with st.sidebar:
     )
     
     st.markdown("---")
-    st.markdown("### 3️⃣ Start Search")
+    st.markdown("### 3️⃣ Target Results")
+    target_count = st.number_input(
+        "Number of businesses to find:",
+        min_value=10,
+        max_value=5000,
+        value=1000,
+        step=50,
+        help="The scraper will keep searching until it finds this many businesses"
+    )
+    
+    st.markdown("---")
+    st.markdown("### 4️⃣ Start Search")
     
     col_scrape, col_clear = st.columns(2)
     with col_scrape:
@@ -135,66 +146,90 @@ if start_scraping:
         
         new_sheet_rows = []
         final_results = []
-        total_types = len(selected_types)
         businesses_found = 0
         businesses_filtered = 0
         businesses_duplicates = 0
         
-        for idx, category in enumerate(selected_types):
-            progress_value = (idx) / total_types
-            progress_bar.progress(progress_value)
-            status_text.markdown(f"**Searching:** `{category}` in `{area}`... ({idx + 1}/{total_types})")
-            
-            places = search_places(category, area)
-            
-            if not places:
-                results_placeholder.info(f"⚠️ No results found for '{category}'")
-                continue
-            
-            for p in places:
-                name = p.get("name", "").strip()
-                if not name:
-                    continue
-                
-                place_id = p.get("place_id")
-                address = p.get("formatted_address", "")
-                businesses_found += 1
-                
-                details = get_place_details(place_id) or {}
-                phone = (details.get("phone") or "").strip()
-                website = details.get("website")
-                url = details.get("maps_url")
-                
-                key = (name.lower(), phone.lower())
-                if key in lookup:
-                    businesses_duplicates += 1
-                    continue
-                
-                if not should_keep_business(website):
-                    businesses_filtered += 1
-                    continue
-                
-                row = {
-                    "Name": name,
-                    "Phone": phone,
-                    "Website": website,
-                    "Category": category,
-                    "Address": address,
-                    "Google Maps URL": url,
-                    "Timestamp": datetime.datetime.now().isoformat(),
-                }
-                
-                final_results.append(row)
-                
-                new_sheet_rows.append([
-                    row["Name"], row["Phone"], row["Website"], row["Category"],
-                    row["Address"], row["Google Maps URL"], row["Timestamp"]
-                ])
-                
-                lookup.add(key)
+        # Continue searching until we reach target
+        search_round = 0
+        max_rounds = 50  # Safety limit to prevent infinite loops
         
-        progress_bar.progress(100)
-        status_text.markdown("**✅ Search Complete!**")
+        while len(new_sheet_rows) < target_count and search_round < max_rounds:
+            search_round += 1
+            
+            for idx, category in enumerate(selected_types):
+                if len(new_sheet_rows) >= target_count:
+                    break
+                
+                # Update progress
+                progress_value = min(len(new_sheet_rows) / target_count, 0.99)
+                progress_bar.progress(progress_value)
+                status_text.markdown(
+                    f"**Round {search_round}:** Searching `{category}` in `{area}`... "
+                    f"({len(new_sheet_rows)}/{target_count} found)"
+                )
+                
+                # Search with variations to get different results each round
+                places = search_places(category, area, search_round)
+                
+                if not places:
+                    continue
+                
+                for p in places:
+                    if len(new_sheet_rows) >= target_count:
+                        break
+                    
+                    name = p.get("name", "").strip()
+                    if not name:
+                        continue
+                    
+                    place_id = p.get("place_id")
+                    address = p.get("formatted_address", "")
+                    businesses_found += 1
+                    
+                    details = get_place_details(place_id) or {}
+                    phone = (details.get("phone") or "").strip()
+                    website = details.get("website")
+                    url = details.get("maps_url")
+                    
+                    key = (name.lower(), phone.lower())
+                    if key in lookup:
+                        businesses_duplicates += 1
+                        continue
+                    
+                    if not should_keep_business(website):
+                        businesses_filtered += 1
+                        continue
+                    
+                    row = {
+                        "Name": name,
+                        "Phone": phone,
+                        "Website": website,
+                        "Category": category,
+                        "Address": address,
+                        "Google Maps URL": url,
+                        "Timestamp": datetime.datetime.now().isoformat(),
+                    }
+                    
+                    final_results.append(row)
+                    
+                    new_sheet_rows.append([
+                        row["Name"], row["Phone"], row["Website"], row["Category"],
+                        row["Address"], row["Google Maps URL"], row["Timestamp"]
+                    ])
+                    
+                    lookup.add(key)
+            
+            # If we got very few new results this round, we might be exhausting the search
+            if search_round > 1 and len(new_sheet_rows) < 10 * search_round:
+                st.warning(f"⚠️ Limited results available. Found {len(new_sheet_rows)} businesses after {search_round} rounds.")
+                break
+        
+        progress_bar.progress(1.0)
+        if len(new_sheet_rows) >= target_count:
+            status_text.markdown(f"**✅ Target Reached!** Found {len(new_sheet_rows)} businesses")
+        else:
+            status_text.markdown(f"**✅ Search Complete!** Found {len(new_sheet_rows)} businesses")
         
         if new_sheet_rows:
             with st.spinner("💾 Saving to Google Sheets..."):

@@ -8,9 +8,24 @@ DETAILS_URL = "https://maps.googleapis.com/maps/api/place/details/json"
 
 
 @retry()
-def search_places(category, area):
-    """Search Places API text search for category+area."""
-    query = f"{category} in {area}"
+def search_places(category, area, search_round=1):
+    """Search Places API text search for category+area with variations to get more results."""
+    
+    # Vary the query based on search round to get different results
+    query_variations = [
+        f"{category} in {area}",
+        f"{category} near {area}",
+        f"{category} around {area}",
+        f"best {category} in {area}",
+        f"{category} shops in {area}",
+        f"{category} places in {area}",
+        f"top {category} near {area}",
+        f"{category} locations around {area}",
+    ]
+    
+    # Cycle through variations
+    query_index = (search_round - 1) % len(query_variations)
+    query = query_variations[query_index]
 
     params = {
         "query": query,
