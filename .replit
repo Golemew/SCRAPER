@@ -35,3 +35,8 @@ outputType = "webview"
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[userenv]
+
+[userenv.shared]
+GOOGLE_SHEETS_SPREADSHEET_ID = "1Ssnszp88vjNgDMSWSBVxYXcOnwQr6u84MolwWuVu3lU"
