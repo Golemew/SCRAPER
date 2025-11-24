@@ -14,12 +14,11 @@ Preferred communication style: Simple, everyday language.
 - **Framework**: Streamlit web application with interactive UI components
 - **Key Features**:
   - Multi-select dropdown for 480+ Google Maps business categories (from Outscraper)
-  - Hybrid location system with multiple input methods:
-    - **Curated lists**: 600+ pre-selected cities across all 50 US states with expandable state selectors
-    - **Select All buttons**: Quick selection of all cities in a state
-    - **Custom text input**: Add ANY city, town, village, zip code, or county not in the lists
-    - **CSV bulk upload**: Import thousands of locations for complete geographic coverage
-    - **Location validation**: Automatic deduplication and normalization across all sources
+  - Comprehensive location system with quick select dropdowns:
+    - **698 pre-selected cities, towns, and villages** across all 50 US states
+    - **Expandable state selectors**: Click + to see all locations in a state
+    - **Select All buttons**: Quick selection of all locations in a state with one click
+    - Locations carefully chosen to ensure complete geographic coverage
   - Target count input (10-5000) for number of qualified businesses to save
   - Multi-round continuous search until target is reached
   - Real-time progress tracking showing saved vs scanned counts
@@ -84,15 +83,16 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes
 
 ### November 24, 2025
-- **Implemented hybrid location system for complete geographic coverage**:
-  - Added custom location text input for ANY city, town, village, or zip code
-  - Added CSV bulk upload for importing thousands of locations
-  - Added "Select All" button for each state in curated lists
-  - Created `location_helpers.py` module with normalization, validation, and deduplication
-  - Automatic deduplication across all location sources
-  - Location stats display showing sources (curated/custom/CSV) and duplicates removed
-  - Added helpful links to Britannica and Wikipedia resources for comprehensive location lists
-- Expanded US cities list to 600+ locations (15-30 cities per state including small towns)
+- **Integrated comprehensive villages/towns lists directly into quick search dropdowns**:
+  - Replaced hybrid system with direct integration of comprehensive location data
+  - Expanded US locations from 600+ to 698 cities, towns, and villages
+  - 15-35 locations per state ensuring complete geographic coverage
+  - All 50 US states with multiple cities, towns, and villages
+  - Simplified UI with only quick select dropdowns (no custom input or CSV upload)
+  - "Select All" button for each state for quick bulk selection
+  - Clean, focused interface for rapid location selection
+- Removed location_helpers.py module and custom/CSV input sections (no longer needed)
+- Updated config.py with comprehensive LOCATIONS dictionary containing all 698 US locations
 
 ### November 23, 2025
 - Added phone number requirement filter
