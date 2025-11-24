@@ -70,30 +70,42 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("### 2️⃣ Search Location")
     
-    col_country, col_city = st.columns([1, 1.2])
+    countries = sorted(LOCATIONS.keys())
+    us_index = countries.index("United States") if "United States" in countries else 0
+    selected_country = st.selectbox(
+        "Select Country:",
+        options=countries,
+        index=us_index,
+        help="Choose a country from Outscraper's supported locations",
+        key="search_country"
+    )
     
-    with col_country:
-        countries = sorted(LOCATIONS.keys())
-        us_index = countries.index("United States") if "United States" in countries else 0
-        selected_country = st.selectbox(
-            "Select Country:",
-            options=countries,
-            index=us_index,
-            help="Choose a country from Outscraper's supported locations",
-            key="search_country"
-        )
+    country_data = LOCATIONS.get(selected_country, [])
+    areas = []
     
-    with col_city:
-        cities = LOCATIONS.get(selected_country, [])
+    if isinstance(country_data, dict):
+        # US style with states and cities
+        st.markdown("**Select Cities by State (Click + to expand):**")
+        for state in sorted(country_data.keys()):
+            with st.expander(f"📍 {state}"):
+                cities_in_state = country_data[state]
+                selected = st.multiselect(
+                    f"Cities in {state}:",
+                    options=cities_in_state,
+                    key=f"cities_{state}",
+                    label_visibility="collapsed"
+                )
+                areas.extend(selected)
+    else:
+        # Other countries as list
         selected_cities = st.multiselect(
-            "Select Cities (or States):",
-            options=cities,
-            default=["New York, NY"] if "New York, NY" in cities else ([cities[0]] if cities else []),
-            help="Hold Ctrl/Cmd to select multiple cities - leave empty to search entire country",
+            "Select Cities:",
+            options=country_data,
+            default=[country_data[0]] if country_data else [],
+            help="Hold Ctrl/Cmd to select multiple cities",
             key="search_cities"
         )
-    
-    areas = selected_cities if selected_cities else [selected_country]
+        areas = selected_cities if selected_cities else [selected_country]
     
     st.markdown("---")
     st.markdown("### 3️⃣ Target Results")
