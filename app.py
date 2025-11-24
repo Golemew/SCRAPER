@@ -73,10 +73,12 @@ with st.sidebar:
     col_country, col_city = st.columns([1, 1.2])
     
     with col_country:
+        countries = sorted(LOCATIONS.keys())
+        us_index = countries.index("United States") if "United States" in countries else 0
         selected_country = st.selectbox(
             "Select Country:",
-            options=sorted(LOCATIONS.keys()),
-            index=0,
+            options=countries,
+            index=us_index,
             help="Choose a country from Outscraper's supported locations",
             key="search_country"
         )
