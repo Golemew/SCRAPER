@@ -85,15 +85,15 @@ with st.sidebar:
     
     with col_city:
         cities = LOCATIONS.get(selected_country, [])
-        selected_city = st.selectbox(
-            "Select City:",
+        selected_cities = st.multiselect(
+            "Select Cities (or States):",
             options=cities,
-            index=0 if cities else None,
-            help="Choose a city within the selected country",
-            key="search_city"
+            default=["New York, NY"] if "New York, NY" in cities else ([cities[0]] if cities else []),
+            help="Hold Ctrl/Cmd to select multiple cities - leave empty to search entire country",
+            key="search_cities"
         )
     
-    area = selected_city if selected_city else selected_country
+    areas = selected_cities if selected_cities else [selected_country]
     
     st.markdown("---")
     st.markdown("### 3️⃣ Target Results")
@@ -138,8 +138,8 @@ with st.sidebar:
 if start_scraping:
     if not selected_types:
         st.error("❌ Please select at least one business type")
-    elif not area or area.strip() == "":
-        st.error("❌ Please enter a search area")
+    elif not areas:
+        st.error("❌ Please select at least one location")
     else:
         with st.spinner("🔄 Initializing..."):
             initialize_sheet_headers()
@@ -177,73 +177,77 @@ if start_scraping:
         while len(new_sheet_rows) < target_count and search_round < max_rounds:
             search_round += 1
             
-            for idx, category in enumerate(selected_types):
+            for area in areas:
                 if len(new_sheet_rows) >= target_count:
                     break
-                
-                # Update progress
-                progress_value = min(len(new_sheet_rows) / target_count, 0.99)
-                progress_bar.progress(progress_value)
-                status_text.markdown(
-                    f"**Round {search_round}:** Searching `{category}` in `{area}`... "
-                    f"**{len(new_sheet_rows)}/{target_count} saved** (scanned: {businesses_found}, filtered: {businesses_filtered})"
-                )
-                
-                # Search with variations to get different results each round
-                places = search_places(category, area, search_round)
-                
-                if not places:
-                    continue
-                
-                for p in places:
+                    
+                for idx, category in enumerate(selected_types):
                     if len(new_sheet_rows) >= target_count:
                         break
                     
-                    name = p.get("name", "").strip()
-                    if not name:
+                    # Update progress
+                    progress_value = min(len(new_sheet_rows) / target_count, 0.99)
+                    progress_bar.progress(progress_value)
+                    status_text.markdown(
+                        f"**Round {search_round}:** Searching `{category}` in `{area}`... "
+                        f"**{len(new_sheet_rows)}/{target_count} saved** (scanned: {businesses_found}, filtered: {businesses_filtered})"
+                    )
+                    
+                    # Search with variations to get different results each round
+                    places = search_places(category, area, search_round)
+                
+                    if not places:
                         continue
                     
-                    place_id = p.get("place_id")
-                    address = p.get("formatted_address", "")
-                    businesses_found += 1
-                    
-                    details = get_place_details(place_id) or {}
-                    phone = (details.get("phone") or "").strip()
-                    website = details.get("website")
-                    url = details.get("maps_url")
-                    
-                    key = (name.lower(), phone.lower())
-                    if key in lookup:
-                        businesses_duplicates += 1
-                        continue
-                    
-                    if not should_keep_business(website):
-                        businesses_filtered += 1
-                        continue
-                    
-                    # Skip businesses without phone numbers
-                    if not phone:
-                        businesses_filtered += 1
-                        continue
-                    
-                    row = {
-                        "Name": name,
-                        "Phone": phone,
-                        "Website": website,
-                        "Category": category,
-                        "Address": address,
-                        "Google Maps URL": url,
-                        "Timestamp": datetime.datetime.now().isoformat(),
-                    }
-                    
-                    final_results.append(row)
-                    
-                    new_sheet_rows.append([
-                        row["Name"], row["Phone"], row["Website"], row["Category"],
-                        row["Address"], row["Google Maps URL"], row["Timestamp"]
-                    ])
-                    
-                    lookup.add(key)
+                    for p in places:
+                        if len(new_sheet_rows) >= target_count:
+                            break
+                        
+                        name = p.get("name", "").strip()
+                        if not name:
+                            continue
+                        
+                        place_id = p.get("place_id")
+                        address = p.get("formatted_address", "")
+                        businesses_found += 1
+                        
+                        details = get_place_details(place_id) or {}
+                        phone = (details.get("phone") or "").strip()
+                        website = details.get("website")
+                        url = details.get("maps_url")
+                        
+                        key = (name.lower(), phone.lower())
+                        if key in lookup:
+                            businesses_duplicates += 1
+                            continue
+                        
+                        if not should_keep_business(website):
+                            businesses_filtered += 1
+                            continue
+                        
+                        # Skip businesses without phone numbers
+                        if not phone:
+                            businesses_filtered += 1
+                            continue
+                        
+                        row = {
+                            "Name": name,
+                            "Phone": phone,
+                            "Website": website,
+                            "Category": category,
+                            "Address": address,
+                            "Google Maps URL": url,
+                            "Timestamp": datetime.datetime.now().isoformat(),
+                        }
+                        
+                        final_results.append(row)
+                        
+                        new_sheet_rows.append([
+                            row["Name"], row["Phone"], row["Website"], row["Category"],
+                            row["Address"], row["Google Maps URL"], row["Timestamp"]
+                        ])
+                        
+                        lookup.add(key)
             
             # If we got very few new results this round, we might be exhausting the search
             if search_round > 1 and len(new_sheet_rows) < 10 * search_round:
@@ -274,7 +278,7 @@ if start_scraping:
                 st.metric("🔄 Duplicates", businesses_duplicates)
             
             st.session_state['results'] = final_results
-            st.session_state['area'] = area
+            st.session_state['areas'] = areas
             st.session_state['categories'] = selected_types
         else:
             st.warning("⚠️ No new businesses matched the criteria")
@@ -284,7 +288,7 @@ if 'results' in st.session_state and st.session_state['results']:
     st.markdown("## 📊 Results Dashboard")
     
     results = st.session_state['results']
-    area = st.session_state['area']
+    areas = st.session_state['areas']
     categories = st.session_state['categories']
     
     col1, col2, col3, col4 = st.columns(4)
