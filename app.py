@@ -59,11 +59,26 @@ with st.sidebar:
     st.markdown("# ⚙️ Search Configuration")
     
     st.markdown("### 1️⃣ Select Business Types")
+    
+    # Persistent search box that stays visible
+    search_text = st.text_input(
+        "🔍 Search & filter types (text stays):",
+        value="",
+        placeholder="Type any word (e.g., 'doctor', 'shop', 'restaurant')",
+        key="business_type_search"
+    )
+    
+    # Filter business types based on search text
+    if search_text:
+        filtered_types = [t for t in sorted(GOOGLE_PLACE_TYPES) if search_text.lower() in t.lower()]
+    else:
+        filtered_types = sorted(GOOGLE_PLACE_TYPES)
+    
     selected_types = st.multiselect(
         "Choose one or more categories:",
-        options=sorted(GOOGLE_PLACE_TYPES),
+        options=filtered_types,
         default=[],
-        help="Hold Ctrl/Cmd to select multiple types",
+        help="Your search text stays - keep typing and selecting",
         key="place_types"
     )
     
