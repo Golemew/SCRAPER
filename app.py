@@ -62,7 +62,7 @@ with st.sidebar:
     selected_types = st.multiselect(
         "Choose one or more categories:",
         options=sorted(GOOGLE_PLACE_TYPES),
-        default=["restaurant", "cafe"],
+        default=[],
         help="Hold Ctrl/Cmd to select multiple types",
         key="place_types"
     )
