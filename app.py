@@ -4,7 +4,7 @@ import datetime
 from places_client import search_places, get_place_details
 from filters import should_keep_business
 from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers
-from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID
+from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS
 
 st.set_page_config(
     page_title="Google Places Business Scraper",
@@ -69,12 +69,29 @@ with st.sidebar:
     
     st.markdown("---")
     st.markdown("### 2️⃣ Search Location")
-    area = st.text_input(
-        "Enter your search area:",
-        value="San Francisco, CA",
-        help="Examples: 'California', 'New York City', 'London, UK'",
-        key="search_area"
-    )
+    
+    col_country, col_city = st.columns([1, 1.2])
+    
+    with col_country:
+        selected_country = st.selectbox(
+            "Select Country:",
+            options=sorted(LOCATIONS.keys()),
+            index=0,
+            help="Choose a country from Outscraper's supported locations",
+            key="search_country"
+        )
+    
+    with col_city:
+        cities = LOCATIONS.get(selected_country, [])
+        selected_city = st.selectbox(
+            "Select City:",
+            options=cities,
+            index=0 if cities else None,
+            help="Choose a city within the selected country",
+            key="search_city"
+        )
+    
+    area = selected_city if selected_city else selected_country
     
     st.markdown("---")
     st.markdown("### 3️⃣ Target Results")
