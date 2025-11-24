@@ -83,16 +83,19 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes
 
 ### November 24, 2025
-- **Integrated comprehensive villages/towns lists directly into quick search dropdowns**:
-  - Replaced hybrid system with direct integration of comprehensive location data
-  - Expanded US locations from 600+ to 698 cities, towns, and villages
-  - 15-35 locations per state ensuring complete geographic coverage
+- **Integrated comprehensive villages/towns lists from Britannica and Wikipedia into quick search dropdowns**:
+  - Replaced hybrid system with direct integration of comprehensive location data from Britannica
+  - Expanded US locations to 693 cities, towns, and villages across all 50 states
+  - 12-39 locations per state ensuring complete geographic coverage
   - All 50 US states with multiple cities, towns, and villages
   - Simplified UI with only quick select dropdowns (no custom input or CSV upload)
   - "Select All" button for each state for quick bulk selection
   - Clean, focused interface for rapid location selection
-- Removed location_helpers.py module and custom/CSV input sections (no longer needed)
-- Updated config.py with comprehensive LOCATIONS dictionary containing all 698 US locations
+  - Used comprehensive sources:
+    - **Britannica**: https://www.britannica.com/topic/list-of-cities-and-towns-in-the-United-States-2023068
+    - **Wikipedia**: https://en.wikipedia.org/wiki/Category:Lists_of_villages_in_the_United_States
+- Removed hybrid system (location_helpers.py, custom text input, CSV upload) - no longer needed
+- Updated config.py with comprehensive LOCATIONS dictionary containing all US state locations
 
 ### November 23, 2025
 - Added phone number requirement filter
