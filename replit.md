@@ -13,13 +13,18 @@ Preferred communication style: Simple, everyday language.
 ### Frontend Architecture
 - **Framework**: Streamlit web application with interactive UI components
 - **Key Features**:
-  - Multi-select dropdown for 90+ Google Maps business categories
-  - Text input for location-based searching (country/state/city)
+  - Multi-select dropdown for 480+ Google Maps business categories (from Outscraper)
+  - Hybrid location system with multiple input methods:
+    - **Curated lists**: 600+ pre-selected cities across all 50 US states with expandable state selectors
+    - **Select All buttons**: Quick selection of all cities in a state
+    - **Custom text input**: Add ANY city, town, village, zip code, or county not in the lists
+    - **CSV bulk upload**: Import thousands of locations for complete geographic coverage
+    - **Location validation**: Automatic deduplication and normalization across all sources
   - Target count input (10-5000) for number of qualified businesses to save
   - Multi-round continuous search until target is reached
   - Real-time progress tracking showing saved vs scanned counts
   - Results dashboard with summary statistics
-  - CSV export functionality
+  - CSV export functionality for results
 
 ### Backend Architecture
 - **Modular Design**: Separated concerns across multiple modules:
@@ -29,6 +34,7 @@ Preferred communication style: Simple, everyday language.
   - `utils.py`: Shared utilities including retry decorator for API resilience
   - `config.py`: Centralized configuration and environment variables
   - `summary.py`: Report generation logic
+  - `location_helpers.py`: Location normalization, validation, deduplication, and CSV parsing
 
 - **Data Flow**:
   1. User selects business types, location, and target count through Streamlit UI
@@ -77,11 +83,23 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### November 24, 2025
+- **Implemented hybrid location system for complete geographic coverage**:
+  - Added custom location text input for ANY city, town, village, or zip code
+  - Added CSV bulk upload for importing thousands of locations
+  - Added "Select All" button for each state in curated lists
+  - Created `location_helpers.py` module with normalization, validation, and deduplication
+  - Automatic deduplication across all location sources
+  - Location stats display showing sources (curated/custom/CSV) and duplicates removed
+  - Added helpful links to Britannica and Wikipedia resources for comprehensive location lists
+- Expanded US cities list to 600+ locations (15-30 cities per state including small towns)
+
 ### November 23, 2025
 - Added phone number requirement filter
 - Implemented multi-round continuous search with query variations
 - Updated target count to refer to saved businesses (not total scanned)
 - Enhanced progress messaging to distinguish saved vs scanned counts
+- Business categories updated to Outscraper's comprehensive list of 480+ professional categories
 
 ## External Dependencies
 

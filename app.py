@@ -5,6 +5,7 @@ from places_client import search_places, get_place_details
 from filters import should_keep_business
 from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers
 from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS
+from location_helpers import parse_custom_locations, parse_csv_file, combine_and_validate_locations
 
 st.set_page_config(
     page_title="Google Places Business Scraper",
@@ -81,21 +82,30 @@ with st.sidebar:
     )
     
     country_data = LOCATIONS.get(selected_country, [])
-    areas = []
+    curated_areas = []
     
     if isinstance(country_data, dict):
         # US style with states and cities
-        st.markdown("**Select Cities by State (Click + to expand):**")
+        st.markdown("**🏙️ Quick Select: Cities by State**")
+        st.caption("Click + to expand each state and select cities")
         for state in sorted(country_data.keys()):
             with st.expander(f"📍 {state}"):
                 cities_in_state = country_data[state]
+                
+                # Add "Select All" button for this state
+                col1, col2 = st.columns([1, 3])
+                with col1:
+                    if st.button(f"Select All", key=f"select_all_{state}"):
+                        st.session_state[f"cities_{state}"] = cities_in_state
+                        st.rerun()
+                
                 selected = st.multiselect(
                     f"Cities in {state}:",
                     options=cities_in_state,
                     key=f"cities_{state}",
                     label_visibility="collapsed"
                 )
-                areas.extend(selected)
+                curated_areas.extend(selected)
     else:
         # Other countries as list
         selected_cities = st.multiselect(
@@ -105,7 +115,79 @@ with st.sidebar:
             help="Hold Ctrl/Cmd to select multiple cities",
             key="search_cities"
         )
-        areas = selected_cities if selected_cities else [selected_country]
+        curated_areas = selected_cities if selected_cities else [selected_country]
+    
+    st.markdown("---")
+    st.markdown("**📝 Custom Locations**")
+    st.caption("Add ANY city, town, village, or zip code not in the lists above")
+    
+    custom_text = st.text_area(
+        "Enter locations (one per line or comma-separated):",
+        height=100,
+        placeholder="Examples:\nPhoenix, AZ\nSmall Town, TX\n90210\n10001\nOrange County, CA",
+        help="You can enter city names, zip codes, counties, or any location Google Places understands",
+        key="custom_locations"
+    )
+    
+    custom_areas = parse_custom_locations(custom_text) if custom_text else []
+    
+    if custom_areas:
+        st.success(f"✅ {len(custom_areas)} custom location(s) added")
+    
+    st.markdown("---")
+    st.markdown("**📂 Bulk Upload (CSV)**")
+    st.caption("Upload a CSV file with thousands of locations for complete coverage")
+    
+    uploaded_file = st.file_uploader(
+        "Upload CSV file:",
+        type=['csv'],
+        help="CSV should have locations in the first column (City, State or Zip Code)",
+        key="csv_upload"
+    )
+    
+    csv_areas = []
+    if uploaded_file is not None:
+        csv_areas, error = parse_csv_file(uploaded_file)
+        if error:
+            st.error(f"❌ {error}")
+        elif csv_areas:
+            st.success(f"✅ {len(csv_areas)} location(s) loaded from CSV")
+    
+    # Combine all location sources
+    areas, location_stats = combine_and_validate_locations(curated_areas, custom_areas, csv_areas)
+    
+    # Show location summary
+    if areas:
+        total_locations = len(areas)
+        sources = []
+        if location_stats['curated'] > 0:
+            sources.append(f"{location_stats['curated']} curated")
+        if location_stats['custom'] > 0:
+            sources.append(f"{location_stats['custom']} custom")
+        if location_stats['csv'] > 0:
+            sources.append(f"{location_stats['csv']} CSV")
+        
+        source_text = " + ".join(sources)
+        st.info(f"📍 **Total locations: {total_locations}** ({source_text})")
+        
+        if location_stats['duplicates_removed'] > 0:
+            st.caption(f"ℹ️ Removed {location_stats['duplicates_removed']} duplicate(s)")
+    
+    # Downloadable resources info
+    with st.expander("💡 Need comprehensive location lists?"):
+        st.markdown("""
+        For complete geographic coverage, you can create a CSV with all US cities/towns/villages using these resources:
+        
+        - **[Britannica: US Cities & Towns](https://www.britannica.com/topic/list-of-cities-and-towns-in-the-United-States-2023068)**
+        - **[Wikipedia: Village Lists by State](https://en.wikipedia.org/wiki/Category:Lists_of_villages_in_the_United_States)**
+        
+        **How to use:**
+        1. Copy locations from these resources
+        2. Save as CSV file (one location per row)
+        3. Upload above using "Bulk Upload (CSV)"
+        
+        This gives you access to 19,000+ US locations for complete state coverage!
+        """)
     
     st.markdown("---")
     st.markdown("### 3️⃣ Target Results")
