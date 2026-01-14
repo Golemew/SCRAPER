@@ -172,16 +172,21 @@ if start_scraping:
             existing_rows = get_existing_rows()
             lookup = set()
             
+            # Auto-resume: Count existing businesses in sheet
+            initial_saved_count = 0
             for row in existing_rows[1:]:
                 try:
                     name = row[0].strip().lower()
                     phone = row[1].strip().lower() if len(row) > 1 else ""
                     lookup.add((name, phone))
+                    initial_saved_count += 1
                 except:
                     continue
+            
+            st.session_state['total_saved_to_date'] = initial_saved_count
         
         st.markdown("---")
-        st.markdown("## 🔎 Searching for Businesses")
+        st.markdown(f"## 🔎 Searching for Businesses (Found {initial_saved_count} in sheet)")
         
         progress_container = st.container()
         
@@ -191,32 +196,37 @@ if start_scraping:
             results_placeholder = st.empty()
         
         new_sheet_rows = []
+        batch_rows = [] # Buffer for saving every 25
         final_results = []
         businesses_found = 0
         businesses_filtered = 0
         businesses_duplicates = 0
         
+        # Total target includes what we already have
+        current_session_saved = 0
+        
         # Continue searching until we reach target
         search_round = 0
         max_rounds = 50  # Safety limit to prevent infinite loops
         
-        while len(new_sheet_rows) < target_count and search_round < max_rounds:
+        while current_session_saved < target_count and search_round < max_rounds:
             search_round += 1
             
             for area in areas:
-                if len(new_sheet_rows) >= target_count:
+                if current_session_saved >= target_count:
                     break
                     
                 for idx, category in enumerate(selected_types):
-                    if len(new_sheet_rows) >= target_count:
+                    if current_session_saved >= target_count:
                         break
                     
                     # Update progress
-                    progress_value = min(len(new_sheet_rows) / target_count, 0.99)
+                    progress_value = min(current_session_saved / target_count, 0.99)
                     progress_bar.progress(progress_value)
+                    total_display = st.session_state.get('total_saved_to_date', 0) + current_session_saved
                     status_text.markdown(
                         f"**Round {search_round}:** Searching `{category}` in `{area}`... "
-                        f"**{len(new_sheet_rows)}/{target_count} saved** (scanned: {businesses_found}, filtered: {businesses_filtered})"
+                        f"**{current_session_saved}/{target_count} this session** (Total: {total_display}, Scanned: {businesses_found})"
                     )
                     
                     # Search with variations to get different results each round
@@ -226,7 +236,7 @@ if start_scraping:
                         continue
                     
                     for p in places:
-                        if len(new_sheet_rows) >= target_count:
+                        if current_session_saved >= target_count:
                             break
                         
                         name = p.get("name", "").strip()
@@ -256,7 +266,7 @@ if start_scraping:
                             businesses_filtered += 1
                             continue
                         
-                        row = {
+                        row_data = {
                             "Name": name,
                             "Phone": phone,
                             "Website": website,
@@ -266,38 +276,49 @@ if start_scraping:
                             "Timestamp": datetime.datetime.now().isoformat(),
                         }
                         
-                        final_results.append(row)
+                        final_results.append(row_data)
                         
-                        new_sheet_rows.append([
-                            row["Name"], row["Phone"], row["Website"], row["Category"],
-                            row["Address"], row["Google Maps URL"], row["Timestamp"]
-                        ])
+                        sheet_row = [
+                            row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Category"],
+                            row_data["Address"], row_data["Google Maps URL"], row_data["Timestamp"]
+                        ]
                         
+                        new_sheet_rows.append(sheet_row)
+                        batch_rows.append(sheet_row)
+                        current_session_saved += 1
                         lookup.add(key)
+
+                        # Save every 25 leads automatically
+                        if len(batch_rows) >= 25:
+                            status_text.markdown(f"💾 **Saving batch of 25 leads to Google Sheets...**")
+                            append_to_sheet(batch_rows)
+                            batch_rows = [] # Clear batch buffer
             
             # If we got very few new results this round, we might be exhausting the search
-            if search_round > 1 and len(new_sheet_rows) < 10 * search_round:
-                st.warning(f"⚠️ Limited results available. Saved {len(new_sheet_rows)} qualified businesses after {search_round} rounds.")
+            if search_round > 1 and current_session_saved < 10 * search_round:
+                st.warning(f"⚠️ Limited results available. Saved {current_session_saved} qualified businesses after {search_round} rounds.")
                 break
         
-        progress_bar.progress(1.0)
-        if len(new_sheet_rows) >= target_count:
-            status_text.markdown(f"**✅ Target Reached!** Saved {len(new_sheet_rows)} qualified businesses (scanned {businesses_found} total)")
-        else:
-            status_text.markdown(f"**✅ Search Complete!** Saved {len(new_sheet_rows)} qualified businesses (scanned {businesses_found} total)")
+        # Save any remaining leads that didn't make a full batch of 25
+        if batch_rows:
+            with st.spinner("💾 Saving final leads..."):
+                append_to_sheet(batch_rows)
         
-        if new_sheet_rows:
-            with st.spinner("💾 Saving to Google Sheets..."):
-                append_to_sheet(new_sheet_rows)
-            
+        progress_bar.progress(1.0)
+        if current_session_saved >= target_count:
+            status_text.markdown(f"**✅ Target Reached!** Saved {current_session_saved} qualified businesses (scanned {businesses_found} total)")
+        else:
+            status_text.markdown(f"**✅ Search Complete!** Saved {current_session_saved} qualified businesses (scanned {businesses_found} total)")
+        
+        if current_session_saved > 0:
             st.markdown("---")
-            st.success(f"✅ Successfully saved **{len(new_sheet_rows)} new businesses** to Google Sheets!")
+            st.success(f"✅ Successfully saved **{current_session_saved} new businesses** to Google Sheets!")
             
             col1, col2, col3, col4 = st.columns(4)
             with col1:
                 st.metric("📍 Businesses Found", businesses_found)
             with col2:
-                st.metric("✨ Saved", len(new_sheet_rows))
+                st.metric("✨ Saved This Session", current_session_saved)
             with col3:
                 st.metric("🚫 Filtered Out", businesses_filtered)
             with col4:
