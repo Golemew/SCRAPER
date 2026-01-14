@@ -36,22 +36,6 @@ outputType = "webview"
 localPort = 5000
 externalPort = 80
 
-[[ports]]
-localPort = 34401
-externalPort = 3000
-
-[[ports]]
-localPort = 35401
-externalPort = 3002
-
-[[ports]]
-localPort = 35809
-externalPort = 3003
-
-[[ports]]
-localPort = 44215
-externalPort = 3001
-
 [userenv]
 
 [userenv.shared]
