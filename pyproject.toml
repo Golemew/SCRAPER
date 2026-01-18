@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.11"
 dependencies = [
+    "beautifulsoup4>=4.14.3",
     "google-api-python-client>=2.187.0",
     "google-auth>=2.43.0",
     "google-auth-httplib2>=0.2.1",
