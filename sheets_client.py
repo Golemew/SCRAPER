@@ -53,14 +53,14 @@ def append_to_sheet(rows):
         print("Error writing to Google Sheets:", e)
 
 
-def initialize_sheet_headers():
+def initialize_sheet_headers(include_email=False, include_facebook=False):
     """Initialize Google Sheets with headers if empty."""
     try:
         existing_rows = get_existing_rows()
         if not existing_rows:
-            headers = [["Name", "Phone", "Website", "Category", "Address", "Google Maps URL", "Timestamp"]]
+            headers = ["Name", "Phone", "Website", "Email", "Facebook URL", "Category", "Address", "Google Maps URL", "Timestamp"]
             service = get_sheets_service()
-            body = {"values": headers}
+            body = {"values": [headers]}
             service.spreadsheets().values().update(
                 spreadsheetId=GOOGLE_SHEETS_SPREADSHEET_ID,
                 range=GOOGLE_SHEETS_RANGE,

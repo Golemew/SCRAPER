@@ -2,9 +2,11 @@ import streamlit as st
 import pandas as pd
 import datetime
 from places_client import search_places, get_place_details
-from filters import should_keep_business
+from filters import should_keep_business, check_phone_required
 from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers
 from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS
+from email_extractor import extract_email_from_website
+from facebook_search import search_facebook_pages
 
 st.set_page_config(
     page_title="Google Places Business Scraper",
@@ -51,7 +53,7 @@ if not GOOGLE_PLACES_API_KEY or not GOOGLE_SHEETS_SPREADSHEET_ID:
 st.markdown("""
 <div class='main-header'>
     <h1>🔍 Google Places Business Scraper</h1>
-    <p style='font-size: 1.1rem; margin-top: 0.5rem;'>Find businesses without proper websites and save them to Google Sheets</p>
+    <p style='font-size: 1.1rem; margin-top: 0.5rem;'>Find businesses and save them to Google Sheets</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -84,14 +86,12 @@ with st.sidebar:
     curated_areas = []
     
     if isinstance(country_data, dict):
-        # US style with states and cities
         st.markdown("**🏙️ Quick Select: Cities by State**")
         st.caption("Click + to expand each state and select cities")
         for state in sorted(country_data.keys()):
             with st.expander(f"📍 {state}"):
                 cities_in_state = country_data[state]
                 
-                # Add "Select All" button for this state
                 col1, col2 = st.columns([1, 3])
                 with col1:
                     if st.button(f"Select All", key=f"select_all_{state}"):
@@ -106,7 +106,6 @@ with st.sidebar:
                 )
                 curated_areas.extend(selected)
     else:
-        # Other countries as list
         selected_cities = st.multiselect(
             "Select Cities:",
             options=country_data,
@@ -116,7 +115,6 @@ with st.sidebar:
         )
         curated_areas = selected_cities if selected_cities else [selected_country]
     
-    # Show total selected locations
     areas = curated_areas
     if areas:
         st.info(f"📍 **Total locations selected: {len(areas)}**")
@@ -129,11 +127,47 @@ with st.sidebar:
         max_value=5000,
         value=1000,
         step=50,
-        help="The scraper will keep searching until it SAVES this many businesses that pass all filters (phone + no website/FB/IG only)"
+        help="The scraper will keep searching until it SAVES this many businesses"
     )
     
     st.markdown("---")
-    st.markdown("### 4️⃣ Start Search")
+    st.markdown("### 4️⃣ Extra Features")
+    
+    extract_emails = st.checkbox(
+        "📧 Extract Emails from Websites",
+        value=False,
+        help="Visit each business website to find email addresses (slower but more data)"
+    )
+    
+    search_facebook = st.checkbox(
+        "📘 Also Search Facebook Pages",
+        value=False,
+        help="Search Google for Facebook pages matching your business types and locations"
+    )
+    
+    st.markdown("---")
+    st.markdown("### 5️⃣ Filter Settings")
+    
+    require_phone = st.checkbox(
+        "✅ Require Phone Number",
+        value=True,
+        help="Only save businesses that have a phone number listed"
+    )
+    
+    filter_no_website = st.checkbox(
+        "❌ Only No Website",
+        value=False,
+        help="Only save businesses with NO website"
+    )
+    
+    filter_social_only = st.checkbox(
+        "📱 Only Social Media (FB/IG)",
+        value=False,
+        help="Only save businesses with Facebook or Instagram as their website"
+    )
+    
+    st.markdown("---")
+    st.markdown("### 6️⃣ Start Search")
     
     col_scrape, col_clear = st.columns(2)
     with col_scrape:
@@ -148,18 +182,6 @@ with st.sidebar:
             if 'results' in st.session_state:
                 del st.session_state['results']
             st.rerun()
-    
-    st.markdown("---")
-    st.markdown("### 📋 Filter Settings")
-    st.info("""
-    **Businesses saved must have:**
-    - ✅ Phone number listed
-    - ❌ No website, OR
-    - 📘 Only Facebook, OR  
-    - 📷 Only Instagram
-    
-    Businesses with regular websites or no phone are filtered out.
-    """)
 
 if start_scraping:
     if not selected_types:
@@ -172,7 +194,6 @@ if start_scraping:
             existing_rows = get_existing_rows()
             lookup = set()
             
-            # Auto-resume: Count existing businesses in sheet
             initial_saved_count = 0
             for row in existing_rows[1:]:
                 try:
@@ -196,18 +217,17 @@ if start_scraping:
             results_placeholder = st.empty()
         
         new_sheet_rows = []
-        batch_rows = [] # Buffer for saving every 25
+        batch_rows = []
         final_results = []
         businesses_found = 0
         businesses_filtered = 0
         businesses_duplicates = 0
+        emails_found = 0
         
-        # Total target includes what we already have
         current_session_saved = 0
         
-        # Continue searching until we reach target
         search_round = 0
-        max_rounds = 50  # Safety limit to prevent infinite loops
+        max_rounds = 50
         
         while current_session_saved < target_count and search_round < max_rounds:
             search_round += 1
@@ -220,16 +240,15 @@ if start_scraping:
                     if current_session_saved >= target_count:
                         break
                     
-                    # Update progress
                     progress_value = min(current_session_saved / target_count, 0.99)
                     progress_bar.progress(progress_value)
                     total_display = st.session_state.get('total_saved_to_date', 0) + current_session_saved
+                    extra_info = f" | Emails: {emails_found}" if extract_emails else ""
                     status_text.markdown(
                         f"**Round {search_round}:** Searching `{category}` in `{area}`... "
-                        f"**{current_session_saved}/{target_count} this session** (Total: {total_display}, Scanned: {businesses_found})"
+                        f"**{current_session_saved}/{target_count} this session** (Total: {total_display}, Scanned: {businesses_found}{extra_info})"
                     )
                     
-                    # Search with variations to get different results each round
                     places = search_places(category, area, search_round)
                 
                     if not places:
@@ -257,19 +276,29 @@ if start_scraping:
                             businesses_duplicates += 1
                             continue
                         
-                        if not should_keep_business(website):
+                        if not check_phone_required(phone, require_phone):
                             businesses_filtered += 1
                             continue
                         
-                        # Skip businesses without phone numbers
-                        if not phone:
+                        if not should_keep_business(website, filter_no_website, filter_social_only):
                             businesses_filtered += 1
                             continue
+                        
+                        email = ""
+                        if extract_emails and website:
+                            status_text.markdown(f"📧 Extracting email from {website[:50]}...")
+                            email = extract_email_from_website(website)
+                            if email:
+                                emails_found += 1
+                        
+                        facebook_url = ""
                         
                         row_data = {
                             "Name": name,
                             "Phone": phone,
                             "Website": website,
+                            "Email": email,
+                            "Facebook URL": facebook_url,
                             "Category": category,
                             "Address": address,
                             "Google Maps URL": url,
@@ -279,8 +308,9 @@ if start_scraping:
                         final_results.append(row_data)
                         
                         sheet_row = [
-                            row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Category"],
-                            row_data["Address"], row_data["Google Maps URL"], row_data["Timestamp"]
+                            row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Email"],
+                            row_data["Facebook URL"], row_data["Category"], row_data["Address"], 
+                            row_data["Google Maps URL"], row_data["Timestamp"]
                         ]
                         
                         new_sheet_rows.append(sheet_row)
@@ -288,21 +318,68 @@ if start_scraping:
                         current_session_saved += 1
                         lookup.add(key)
 
-                        # Save every 25 leads automatically
                         if len(batch_rows) >= 25:
                             status_text.markdown(f"💾 **Saving batch of 25 leads to Google Sheets...**")
                             append_to_sheet(batch_rows)
-                            batch_rows = [] # Clear batch buffer
+                            batch_rows = []
             
-            # If we got very few new results this round, we might be exhausting the search
             if search_round > 1 and current_session_saved < 10 * search_round:
                 st.warning(f"⚠️ Limited results available. Saved {current_session_saved} qualified businesses after {search_round} rounds.")
                 break
         
-        # Save any remaining leads that didn't make a full batch of 25
         if batch_rows:
             with st.spinner("💾 Saving final leads..."):
                 append_to_sheet(batch_rows)
+        
+        if search_facebook and current_session_saved > 0:
+            st.markdown("---")
+            st.markdown("## 📘 Searching Facebook Pages...")
+            fb_progress = st.progress(0)
+            fb_status = st.empty()
+            
+            fb_results = []
+            total_fb_searches = len(selected_types) * len(areas)
+            fb_search_count = 0
+            
+            for area in areas:
+                for category in selected_types:
+                    fb_search_count += 1
+                    fb_progress.progress(fb_search_count / total_fb_searches)
+                    fb_status.markdown(f"Searching Facebook for `{category}` in `{area}`...")
+                    
+                    fb_pages = search_facebook_pages(category, area, num_results=5)
+                    
+                    for fb_page in fb_pages:
+                        fb_url = fb_page.get('facebook_url', '')
+                        fb_name = fb_page.get('page_name', '')
+                        
+                        if fb_url and fb_url not in [r.get('Facebook URL') for r in final_results]:
+                            fb_row_data = {
+                                "Name": fb_name,
+                                "Phone": "",
+                                "Website": "",
+                                "Email": "",
+                                "Facebook URL": fb_url,
+                                "Category": category,
+                                "Address": area,
+                                "Google Maps URL": "",
+                                "Timestamp": datetime.datetime.now().isoformat(),
+                            }
+                            fb_results.append(fb_row_data)
+            
+            if fb_results:
+                fb_sheet_rows = [
+                    [r["Name"], r["Phone"], r["Website"], r["Email"], r["Facebook URL"], 
+                     r["Category"], r["Address"], r["Google Maps URL"], r["Timestamp"]]
+                    for r in fb_results
+                ]
+                append_to_sheet(fb_sheet_rows)
+                final_results.extend(fb_results)
+                fb_status.markdown(f"✅ Found {len(fb_results)} Facebook pages!")
+            else:
+                fb_status.markdown("No additional Facebook pages found.")
+            
+            fb_progress.progress(1.0)
         
         progress_bar.progress(1.0)
         if current_session_saved >= target_count:
@@ -314,15 +391,17 @@ if start_scraping:
             st.markdown("---")
             st.success(f"✅ Successfully saved **{current_session_saved} new businesses** to Google Sheets!")
             
-            col1, col2, col3, col4 = st.columns(4)
-            with col1:
-                st.metric("📍 Businesses Found", businesses_found)
-            with col2:
-                st.metric("✨ Saved This Session", current_session_saved)
-            with col3:
-                st.metric("🚫 Filtered Out", businesses_filtered)
-            with col4:
+            cols = st.columns(5)
+            with cols[0]:
+                st.metric("📍 Scanned", businesses_found)
+            with cols[1]:
+                st.metric("✨ Saved", current_session_saved)
+            with cols[2]:
+                st.metric("🚫 Filtered", businesses_filtered)
+            with cols[3]:
                 st.metric("🔄 Duplicates", businesses_duplicates)
+            with cols[4]:
+                st.metric("📧 Emails", emails_found)
             
             st.session_state['results'] = final_results
             st.session_state['areas'] = areas
@@ -341,9 +420,9 @@ if 'results' in st.session_state and st.session_state['results']:
     col1, col2, col3, col4 = st.columns(4)
     
     total = len(results)
-    no_site = sum(1 for r in results if not r["Website"])
-    fb = sum(1 for r in results if r["Website"] and "facebook" in r["Website"].lower())
-    ig = sum(1 for r in results if r["Website"] and "instagram" in r["Website"].lower())
+    no_site = sum(1 for r in results if not r.get("Website"))
+    with_email = sum(1 for r in results if r.get("Email"))
+    with_fb = sum(1 for r in results if r.get("Facebook URL"))
     
     with col1:
         st.markdown("""
@@ -369,8 +448,8 @@ if 'results' in st.session_state and st.session_state['results']:
         st.markdown("""
         <div class='metric-container'>
             <div style='text-align: center;'>
-                <div style='font-size: 2.5rem; font-weight: bold; color: #3b82f6;'>""" + str(fb) + """</div>
-                <div style='color: #666; font-size: 0.9rem; margin-top: 0.5rem;'>Facebook Only</div>
+                <div style='font-size: 2.5rem; font-weight: bold; color: #10b981;'>""" + str(with_email) + """</div>
+                <div style='color: #666; font-size: 0.9rem; margin-top: 0.5rem;'>With Email</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -379,8 +458,8 @@ if 'results' in st.session_state and st.session_state['results']:
         st.markdown("""
         <div class='metric-container'>
             <div style='text-align: center;'>
-                <div style='font-size: 2.5rem; font-weight: bold; color: #ec4899;'>""" + str(ig) + """</div>
-                <div style='color: #666; font-size: 0.9rem; margin-top: 0.5rem;'>Instagram Only</div>
+                <div style='font-size: 2.5rem; font-weight: bold; color: #3b82f6;'>""" + str(with_fb) + """</div>
+                <div style='color: #666; font-size: 0.9rem; margin-top: 0.5rem;'>With Facebook</div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -424,9 +503,11 @@ if 'results' in st.session_state and st.session_state['results']:
             "Name": st.column_config.TextColumn("Business Name", width="medium"),
             "Phone": st.column_config.TextColumn("Phone", width="small"),
             "Website": st.column_config.LinkColumn("Website", width="small"),
+            "Email": st.column_config.TextColumn("Email", width="small"),
+            "Facebook URL": st.column_config.LinkColumn("Facebook", width="small"),
             "Category": st.column_config.TextColumn("Type", width="small"),
             "Address": st.column_config.TextColumn("Address", width="medium"),
-            "Google Maps URL": st.column_config.LinkColumn("Maps Link", width="small"),
+            "Google Maps URL": st.column_config.LinkColumn("Maps", width="small"),
             "Timestamp": st.column_config.TextColumn("Saved", width="small"),
         },
         height=400
@@ -441,12 +522,12 @@ if 'results' in st.session_state and st.session_state['results']:
         st.metric("Searched Categories", len(categories))
     
     with stat_col2:
-        avg_contacts = len([r for r in results if r["Phone"]]) / len(results) * 100 if results else 0
+        avg_contacts = len([r for r in results if r.get("Phone")]) / len(results) * 100 if results else 0
         st.metric("With Phone", f"{avg_contacts:.0f}%")
     
     with stat_col3:
-        with_website = len([r for r in results if r["Website"]]) / len(results) * 100 if results else 0
-        st.metric("With Website Info", f"{with_website:.0f}%")
+        email_pct = len([r for r in results if r.get("Email")]) / len(results) * 100 if results else 0
+        st.metric("With Email", f"{email_pct:.0f}%")
 
 st.markdown("---")
 st.markdown("""
