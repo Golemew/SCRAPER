@@ -1,89 +1,144 @@
 # Google Places Business Scraper
 
-A web application that searches Google Places API for businesses and saves filtered results to Google Sheets.
+A Streamlit web application that searches Google Places API for businesses, filters them based on configurable criteria, extracts emails from websites, searches for Facebook pages, and exports results to Google Sheets.
 
 ## Features
 
-- **Interactive Interface**: Select multiple place types from 90+ Google Maps categories
-- **Flexible Search**: Search by country, state, city, or specific location
-- **Smart Filtering**: Automatically filters businesses with missing websites or only Facebook/Instagram
-- **Deduplication**: Prevents duplicate entries by checking existing Google Sheets data
-- **Real-time Progress**: Watch as businesses are discovered and processed
-- **Results Dashboard**: View summary statistics and detailed business information
-- **Export Options**: Download results as CSV
+- **Multi-category search**: Choose from 480+ Google Maps business categories
+- **Comprehensive US locations**: 698 cities, towns, and villages across all 50 states
+- **Configurable filters**:
+  - Phone number requirement (on/off)
+  - No website filter (on/off)
+  - Social media only filter (on/off)
+- **Email extraction**: Scrapes emails from business websites
+- **Facebook search**: Finds matching Facebook business pages
+- **Auto-save**: Batch saves every 25 leads to prevent data loss
+- **Resume capability**: Automatically continues from existing sheet data
 
-## Setup Instructions
+## Deployment on Railway
 
-### 1. Get Google Places API Key
+### 1. Prepare Your Repository
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project or select existing one
-3. Enable "Places API"
-4. Go to "Credentials" and create an API key
-5. Copy the API key
+Before deploying, rename `railway_requirements.txt` to `requirements.txt`:
 
-### 2. Set Up Google Sheets
+```bash
+mv railway_requirements.txt requirements.txt
+```
 
-1. Create a new Google Spreadsheet
-2. Copy the Spreadsheet ID from the URL (the long string between `/d/` and `/edit`)
-3. Go to [Google Cloud Console](https://console.cloud.google.com/)
-4. Enable "Google Sheets API"
-5. Create a Service Account:
-   - Go to "IAM & Admin" > "Service Accounts"
-   - Create a new service account
-   - Download the JSON key file
-6. Share your Google Sheet with the service account email (found in the JSON file)
+**Alternative:** In Railway dashboard, set the Install Command to:
+```
+pip install -r railway_requirements.txt
+```
 
-### 3. Configure Replit Secrets
+### 2. Push to GitHub
 
-Add the following secrets in Replit:
+```bash
+git init
+git add .
+git commit -m "Initial commit"
+git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
+git push -u origin main
+```
 
-- `GOOGLE_PLACES_API_KEY`: Your Google Places API key
-- `GOOGLE_SHEETS_SPREADSHEET_ID`: Your Google Sheets spreadsheet ID
+### 3. Deploy on Railway
 
-### 4. Upload Service Account File
+1. Go to [Railway](https://railway.app)
+2. Click "New Project" → "Deploy from GitHub repo"
+3. Select your repository
+4. Railway will auto-detect the Procfile and start deploying
 
-Upload your `service_account.json` file to the root of the project.
+### 4. Set Environment Variables
 
-### 5. Run the Application
+In Railway dashboard, go to your project → Variables tab and add:
 
-The app will automatically start. If not, click the "Run" button.
+| Variable | Description |
+|----------|-------------|
+| `GOOGLE_PLACES_API_KEY` | Your Google Places API key |
+| `GOOGLE_SHEETS_SPREADSHEET_ID` | ID from your Google Sheet URL |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | Full JSON content of your service account file (copy entire file contents) |
 
-## Usage
+**To get the service account JSON:**
+1. Open `service_account.json` in a text editor
+2. Copy the entire contents
+3. Paste as the value for `GOOGLE_SERVICE_ACCOUNT_JSON` in Railway
 
-1. **Select Place Types**: Choose one or more business categories from the dropdown
-2. **Enter Search Area**: Type the location you want to search (e.g., "California", "New York City")
-3. **Start Scraping**: Click the "Start Scraping" button
-4. **View Results**: See real-time progress and results in the dashboard
-5. **Export Data**: Download results as CSV if needed
+### 5. Share Google Sheet
 
-## How It Works
+Share your Google Sheet with the service account email:
+- Find the `client_email` in your service account JSON
+- Share the Google Sheet with that email (give Editor access)
 
-1. Searches Google Places API for businesses matching selected types and area
-2. Fetches detailed information (phone, website, address, Google Maps URL)
-3. Filters out businesses with valid websites (keeps only missing/Facebook/Instagram)
-4. Checks for duplicates against existing Google Sheets data
-5. Appends new businesses to Google Sheets with timestamp
-6. Displays summary and detailed results
+## Local Development
 
-## Data Collected
+### Prerequisites
 
-For each business, the following information is saved:
+- Python 3.11+
+- Google Cloud Project with:
+  - Places API enabled
+  - Sheets API enabled
+  - Billing enabled (for Places API)
 
-- **Name**: Business name
-- **Phone**: Phone number (if available)
-- **Website**: Website URL (if available)
-- **Category**: Place type (e.g., restaurant, cafe)
-- **Address**: Full address
-- **Google Maps URL**: Direct link to business on Google Maps
-- **Timestamp**: When the data was collected
+### Setup
 
-## Filters
+1. Clone the repository
+2. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-The application only saves businesses that:
+3. Create `.env` file:
+   ```
+   GOOGLE_PLACES_API_KEY=your_api_key_here
+   GOOGLE_SHEETS_SPREADSHEET_ID=your_spreadsheet_id_here
+   ```
 
-- Have no website listed, OR
-- Only have Facebook as their website, OR
-- Only have Instagram as their website
+4. Add `service_account.json` to project root
 
-This helps identify businesses that may benefit from website development services.
+5. Run the app:
+   ```bash
+   streamlit run app.py --server.port 5000
+   ```
+
+## Changing API Keys
+
+API keys can be changed at any time:
+
+- **On Railway**: Update the environment variables in the Variables tab
+- **On Replit**: Update the Secrets in the Secrets pane
+- **Locally**: Edit the `.env` file
+
+The app shows current API key status in the sidebar under "API Status" dropdown.
+
+## Google Sheet Format
+
+The app saves data with these columns:
+1. Name
+2. Phone
+3. Website
+4. Email
+5. Facebook URL
+6. Category
+7. Address
+8. Google Maps URL
+9. Timestamp
+
+## Cost Considerations
+
+- **Google Places API**: ~$17 per 1000 searches (with $200/month free credit)
+- **Railway**: Free tier available, then ~$5/month
+- **Google Sheets API**: Free
+
+## Troubleshooting
+
+### "REQUEST_DENIED" from Places API
+- Ensure billing is enabled on your Google Cloud project
+- Check that Places API is enabled
+- Verify API key restrictions allow Places API
+
+### "Service account not found"
+- Set `GOOGLE_SERVICE_ACCOUNT_JSON` environment variable with full JSON content
+- Or upload `service_account.json` file to project root
+
+### "Permission denied" on Google Sheets
+- Share your Google Sheet with the service account email
+- Give Editor access (not just Viewer)

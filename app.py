@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import datetime
+import os
 from places_client import search_places, get_place_details
 from filters import should_keep_business, check_phone_required
 from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers
@@ -59,6 +60,25 @@ st.markdown("""
 
 with st.sidebar:
     st.markdown("# ⚙️ Search Configuration")
+    
+    with st.expander("🔑 API Status", expanded=False):
+        api_key_set = bool(GOOGLE_PLACES_API_KEY)
+        sheet_id_set = bool(GOOGLE_SHEETS_SPREADSHEET_ID)
+        service_account_set = os.path.exists("service_account.json") or bool(os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON"))
+        
+        st.markdown(f"**Google Places API Key:** {'✅ Configured' if api_key_set else '❌ Not set'}")
+        if api_key_set and GOOGLE_PLACES_API_KEY:
+            st.caption(f"Key: {GOOGLE_PLACES_API_KEY[:8]}...{GOOGLE_PLACES_API_KEY[-4:]}")
+        
+        st.markdown(f"**Google Sheets ID:** {'✅ Configured' if sheet_id_set else '❌ Not set'}")
+        if sheet_id_set and GOOGLE_SHEETS_SPREADSHEET_ID:
+            st.caption(f"ID: {GOOGLE_SHEETS_SPREADSHEET_ID[:8]}...")
+        
+        st.markdown(f"**Service Account:** {'✅ Configured' if service_account_set else '❌ Not set'}")
+        
+        st.markdown("---")
+        st.caption("To change API keys, update environment variables:")
+        st.code("GOOGLE_PLACES_API_KEY\nGOOGLE_SHEETS_SPREADSHEET_ID\nGOOGLE_SERVICE_ACCOUNT_JSON", language="text")
     
     st.markdown("### 1️⃣ Select Business Types")
     selected_types = st.multiselect(

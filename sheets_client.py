@@ -2,19 +2,37 @@ from googleapiclient.discovery import build
 from google.oauth2.service_account import Credentials
 from config import GOOGLE_SHEETS_SPREADSHEET_ID, GOOGLE_SHEETS_RANGE
 import os
+import json
 
 SERVICE_ACCOUNT_FILE = "service_account.json"
 
 
 def get_sheets_service():
-    if not os.path.exists(SERVICE_ACCOUNT_FILE):
-        raise FileNotFoundError(f"{SERVICE_ACCOUNT_FILE} not found. Please upload your service account JSON file.")
+    service_account_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
     
-    creds = Credentials.from_service_account_file(
-        SERVICE_ACCOUNT_FILE,
-        scopes=["https://www.googleapis.com/auth/spreadsheets"]
+    if service_account_json:
+        try:
+            service_account_info = json.loads(service_account_json)
+            creds = Credentials.from_service_account_info(
+                service_account_info,
+                scopes=["https://www.googleapis.com/auth/spreadsheets"]
+            )
+            return build("sheets", "v4", credentials=creds)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Invalid GOOGLE_SERVICE_ACCOUNT_JSON format: {e}")
+    
+    if os.path.exists(SERVICE_ACCOUNT_FILE):
+        creds = Credentials.from_service_account_file(
+            SERVICE_ACCOUNT_FILE,
+            scopes=["https://www.googleapis.com/auth/spreadsheets"]
+        )
+        return build("sheets", "v4", credentials=creds)
+    
+    raise FileNotFoundError(
+        "No service account credentials found. Either:\n"
+        "1. Set GOOGLE_SERVICE_ACCOUNT_JSON environment variable with JSON content, or\n"
+        "2. Upload service_account.json file to the project root."
     )
-    return build("sheets", "v4", credentials=creds)
 
 
 def get_existing_rows():
