@@ -10,7 +10,7 @@ FACEBOOK_URL_PATTERN = re.compile(
 )
 
 
-@retry(max_attempts=3, delay=1)
+@retry(attempts=3, delay=1)
 def search_facebook_pages(business_type: str, location: str, num_results: int = 10) -> list:
     query = f'"{business_type}" "{location}" site:facebook.com'
     

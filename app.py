@@ -195,16 +195,20 @@ if start_scraping:
             lookup = set()
             
             initial_saved_count = 0
+            existing_fb_urls = set()
             for row in existing_rows[1:]:
                 try:
                     name = row[0].strip().lower()
                     phone = row[1].strip().lower() if len(row) > 1 else ""
                     lookup.add((name, phone))
                     initial_saved_count += 1
+                    if len(row) > 4 and row[4]:
+                        existing_fb_urls.add(row[4].strip().lower())
                 except:
                     continue
             
             st.session_state['total_saved_to_date'] = initial_saved_count
+            st.session_state['existing_fb_urls'] = existing_fb_urls
         
         st.markdown("---")
         st.markdown(f"## 🔎 Searching for Businesses (Found {initial_saved_count} in sheet)")
@@ -353,7 +357,10 @@ if start_scraping:
                         fb_url = fb_page.get('facebook_url', '')
                         fb_name = fb_page.get('page_name', '')
                         
-                        if fb_url and fb_url not in [r.get('Facebook URL') for r in final_results]:
+                        existing_fb = st.session_state.get('existing_fb_urls', set())
+                        session_fb_urls = [r.get('Facebook URL', '').lower() for r in final_results if r.get('Facebook URL')]
+                        
+                        if fb_url and fb_url.lower() not in existing_fb and fb_url.lower() not in session_fb_urls:
                             fb_row_data = {
                                 "Name": fb_name,
                                 "Phone": "",
@@ -366,6 +373,7 @@ if start_scraping:
                                 "Timestamp": datetime.datetime.now().isoformat(),
                             }
                             fb_results.append(fb_row_data)
+                            existing_fb.add(fb_url.lower())
             
             if fb_results:
                 fb_sheet_rows = [

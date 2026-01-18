@@ -69,7 +69,7 @@ def extract_emails_from_text(text: str) -> set:
     return valid_emails
 
 
-@retry(max_attempts=2, delay=0.5)
+@retry(attempts=2, delay=0.5)
 def fetch_page_content(url: str, timeout: int = 10) -> str:
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

@@ -28,12 +28,12 @@ Preferred communication style: Simple, everyday language.
 ### Backend Architecture
 - **Modular Design**: Separated concerns across multiple modules:
   - `places_client.py`: Google Places API integration with pagination support
-  - `filters.py`: Business filtering logic based on website criteria
+  - `filters.py`: Business filtering logic based on configurable website/phone criteria
   - `sheets_client.py`: Google Sheets API integration for data persistence
   - `utils.py`: Shared utilities including retry decorator for API resilience
   - `config.py`: Centralized configuration and environment variables
-  - `summary.py`: Report generation logic
-  - `location_helpers.py`: Location normalization, validation, deduplication, and CSV parsing
+  - `email_extractor.py`: Website scraping for email extraction
+  - `facebook_search.py`: Google-based Facebook page search
 
 - **Data Flow**:
   1. User selects business types, location, and target count through Streamlit UI
@@ -59,9 +59,10 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage
 - **Google Sheets**: Primary data persistence layer
   - Acts as both database and output format
-  - Range: "Sheet1!A:G" (7 columns for business data)
+  - Range: "Sheet1!A:I" (9 columns: Name, Phone, Website, Email, Facebook URL, Category, Address, Google Maps URL, Timestamp)
   - Deduplication by checking existing rows before appending
   - Service account authentication for programmatic access
+  - Batch saves every 25 leads for data safety
 
 ### Authentication & Authorization
 - **Google Places API**: API key-based authentication stored in environment variables
@@ -70,17 +71,46 @@ Preferred communication style: Simple, everyday language.
   - Spreadsheet must be shared with service account email
 
 ### Business Logic
-- **Filtering Criteria**: Businesses are saved if they meet ALL requirements:
-  - MUST have phone number listed (added Nov 23, 2025)
-  - MUST have either:
-    - No website at all, OR
-    - Only Facebook/Instagram links (indicating no independent web presence)
+- **Filtering Criteria**: Now fully configurable via toggles:
+  - Phone number requirement: On by default, can be disabled
+  - "Only No Website" filter: Optional, filters to businesses with no website
+  - "Only Social Media" filter: Optional, filters to businesses with only FB/IG links
+  - All filters can be combined or disabled entirely
+- **Extra Features**:
+  - Email Extraction: Optionally scrapes emails from business websites
+  - Facebook Search: Optionally searches for Facebook pages matching criteria
 - **Target Count**: Refers to number of qualified businesses saved (not total scanned)
   - App continues searching until target saved count is reached
   - Progress shows: saved/target (scanned: X, filtered: Y)
-- **Rationale**: Targets contactable businesses that may benefit from web development/digital marketing services
+- **Batch Saving**: Saves every 25 leads to prevent data loss during long scraping sessions
 
 ## Recent Changes
+
+### January 18, 2026
+- **Added Email Extraction feature**:
+  - New `email_extractor.py` module to scrape emails from business websites
+  - Visits main page and common contact pages (/contact, /about, etc.)
+  - Smart email validation to exclude invalid/placeholder emails
+  - Toggle on/off via checkbox in sidebar
+  
+- **Added Facebook Page Search feature**:
+  - New `facebook_search.py` module using Google site:facebook.com approach
+  - Searches for Facebook business pages matching selected categories and locations
+  - Extracts page names and URLs
+  - Toggle on/off via checkbox in sidebar
+  
+- **Made filter settings fully configurable**:
+  - Phone number requirement: toggle on/off (default: required)
+  - "Only No Website" filter: toggle on/off
+  - "Only Social Media (FB/IG)" filter: toggle on/off
+  - Filters can be combined or disabled entirely
+  
+- **Updated Google Sheets columns**:
+  - Now saves 9 columns: Name, Phone, Website, Email, Facebook URL, Category, Address, Google Maps URL, Timestamp
+  
+- **Progress persistence improvements**:
+  - Saves leads in batches of 25 to prevent data loss
+  - Auto-resumes count from existing Google Sheet rows
 
 ### November 24, 2025
 - **Integrated comprehensive villages/towns lists from Britannica and Wikipedia into quick search dropdowns**:
