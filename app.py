@@ -81,13 +81,24 @@ with st.sidebar:
         st.code("GOOGLE_PLACES_API_KEY\nGOOGLE_SHEETS_SPREADSHEET_ID\nGOOGLE_SERVICE_ACCOUNT_JSON", language="text")
     
     st.markdown("### 1️⃣ Select Business Types")
-    selected_types = st.multiselect(
-        "Choose one or more categories:",
-        options=sorted(GOOGLE_PLACE_TYPES),
-        default=[],
-        help="Hold Ctrl/Cmd to select multiple types",
-        key="place_types"
-    )
+    
+    use_custom_categories = st.toggle("Paste custom categories list", value=False)
+    
+    if use_custom_categories:
+        custom_categories_text = st.text_area(
+            "Paste categories (one per line):",
+            placeholder="Dentist\nRoofing Contractor\nPlumber",
+            help="Enter each business category on a new line"
+        )
+        selected_types = [c.strip() for c in custom_categories_text.split("\n") if c.strip()]
+    else:
+        selected_types = st.multiselect(
+            "Choose one or more categories:",
+            options=sorted(GOOGLE_PLACE_TYPES),
+            default=[],
+            help="Hold Ctrl/Cmd to select multiple types",
+            key="place_types"
+        )
     
     st.markdown("---")
     st.markdown("### 2️⃣ Search Location")
