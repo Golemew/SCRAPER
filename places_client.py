@@ -60,11 +60,11 @@ def search_places(category, area, search_round=1):
 
 @retry()
 def get_place_details(place_id):
-    """Fetch phone number & website from Details API."""
+    """Fetch phone number, website, rating, and reviews count from Details API."""
     params = {
         "key": GOOGLE_PLACES_API_KEY,
         "place_id": place_id,
-        "fields": "formatted_phone_number,website,url"
+        "fields": "formatted_phone_number,website,url,rating,user_ratings_total"
     }
     response = requests.get(DETAILS_URL, params=params)
     response.raise_for_status()
@@ -76,7 +76,9 @@ def get_place_details(place_id):
         return {
             "phone": None,
             "website": None,
-            "maps_url": None
+            "maps_url": None,
+            "rating": None,
+            "reviews_count": None
         }
     
     details = res.get("result", {})
@@ -84,5 +86,7 @@ def get_place_details(place_id):
     return {
         "phone": details.get("formatted_phone_number"),
         "website": details.get("website"),
-        "maps_url": details.get("url")
+        "maps_url": details.get("url"),
+        "rating": details.get("rating"),
+        "reviews_count": details.get("user_ratings_total")
     }

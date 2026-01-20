@@ -166,8 +166,8 @@ with st.sidebar:
     
     extract_emails = st.checkbox(
         "📧 Extract Emails from Websites",
-        value=False,
-        help="Visit each business website to find email addresses (slower but more data)"
+        value=True,
+        help="Automatically extract emails when a business has a website (disable to skip)"
     )
     
     search_facebook = st.checkbox(
@@ -180,22 +180,26 @@ with st.sidebar:
     st.markdown("### 5️⃣ Filter Settings")
     
     require_phone = st.checkbox(
-        "✅ Require Phone Number",
+        "📞 Require Phone Number",
         value=True,
         help="Only save businesses that have a phone number listed"
     )
     
-    filter_no_website = st.checkbox(
-        "❌ Only No Website",
-        value=False,
-        help="Only save businesses with NO website"
+    website_filter = st.selectbox(
+        "🌐 Website Filter:",
+        options=[
+            ("All businesses", "all"),
+            ("Has real website (not social)", "has_website"),
+            ("No website at all", "no_website"),
+            ("Only social media (FB/IG)", "social_only"),
+            ("No real website (none or social only)", "no_real_website"),
+            ("Has any web presence (website or social)", "has_any"),
+        ],
+        format_func=lambda x: x[0],
+        index=0,
+        help="Filter businesses by their web presence"
     )
-    
-    filter_social_only = st.checkbox(
-        "📱 Only Social Media (FB/IG)",
-        value=False,
-        help="Only save businesses with Facebook or Instagram as their website"
-    )
+    website_filter_value = website_filter[1]
     
     st.markdown("---")
     st.markdown("### 6️⃣ Start Search")
@@ -315,12 +319,15 @@ if start_scraping:
                             businesses_filtered += 1
                             continue
                         
-                        if not should_keep_business(website, filter_no_website, filter_social_only):
+                        if not should_keep_business(website, website_filter_value):
                             businesses_filtered += 1
                             continue
                         
+                        rating = details.get("rating") or ""
+                        reviews_count = details.get("reviews_count") or ""
+                        
                         email = ""
-                        if extract_emails and website:
+                        if extract_emails and website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
                             status_text.markdown(f"📧 Extracting email from {website[:50]}...")
                             email = extract_email_from_website(website)
                             if email:
@@ -337,6 +344,8 @@ if start_scraping:
                             "Category": category,
                             "Address": address,
                             "Google Maps URL": url,
+                            "Rating": rating,
+                            "Reviews": reviews_count,
                             "Timestamp": datetime.datetime.now().isoformat(),
                         }
                         
@@ -345,7 +354,7 @@ if start_scraping:
                         sheet_row = [
                             row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Email"],
                             row_data["Facebook URL"], row_data["Category"], row_data["Address"], 
-                            row_data["Google Maps URL"], row_data["Timestamp"]
+                            row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), row_data["Timestamp"]
                         ]
                         
                         new_sheet_rows.append(sheet_row)
@@ -401,6 +410,8 @@ if start_scraping:
                                 "Category": category,
                                 "Address": area,
                                 "Google Maps URL": "",
+                                "Rating": "",
+                                "Reviews": "",
                                 "Timestamp": datetime.datetime.now().isoformat(),
                             }
                             fb_results.append(fb_row_data)
@@ -409,7 +420,7 @@ if start_scraping:
             if fb_results:
                 fb_sheet_rows = [
                     [r["Name"], r["Phone"], r["Website"], r["Email"], r["Facebook URL"], 
-                     r["Category"], r["Address"], r["Google Maps URL"], r["Timestamp"]]
+                     r["Category"], r["Address"], r["Google Maps URL"], r["Rating"], r["Reviews"], r["Timestamp"]]
                     for r in fb_results
                 ]
                 append_to_sheet(fb_sheet_rows)

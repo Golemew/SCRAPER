@@ -1,33 +1,50 @@
-def should_keep_business(website, filter_no_website=False, filter_social_only=False):
+def categorize_website(website):
     """
-    Return True if business should be kept based on configurable filter settings.
+    Categorize a website into: 'none', 'social', or 'website'.
+    """
+    if not website:
+        return 'none'
+    
+    website_lower = website.lower()
+    if "facebook.com" in website_lower or "instagram.com" in website_lower:
+        return 'social'
+    
+    return 'website'
+
+
+def should_keep_business(website, website_filter='all'):
+    """
+    Return True if business should be kept based on website filter.
     
     Args:
         website: The website URL of the business
-        filter_no_website: If True, only keep businesses with NO website
-        filter_social_only: If True, only keep businesses with FB/IG as website
+        website_filter: One of:
+            - 'all': Keep all businesses regardless of website
+            - 'has_website': Keep only businesses with a real website (not social)
+            - 'no_website': Keep only businesses with no website at all
+            - 'social_only': Keep only businesses with FB/IG as their website
+            - 'no_real_website': Keep businesses with no website OR social only (no real site)
+            - 'has_any': Keep businesses that have any web presence (website or social)
     
     Returns:
         True if business passes the filter criteria
     """
-    if not filter_no_website and not filter_social_only:
+    category = categorize_website(website)
+    
+    if website_filter == 'all':
         return True
+    elif website_filter == 'has_website':
+        return category == 'website'
+    elif website_filter == 'no_website':
+        return category == 'none'
+    elif website_filter == 'social_only':
+        return category == 'social'
+    elif website_filter == 'no_real_website':
+        return category in ['none', 'social']
+    elif website_filter == 'has_any':
+        return category in ['website', 'social']
     
-    has_website = bool(website)
-    
-    if not has_website:
-        return filter_no_website
-    
-    website_lower = website.lower()
-    is_social_only = (
-        "facebook.com" in website_lower or
-        "instagram.com" in website_lower
-    )
-    
-    if is_social_only:
-        return filter_social_only
-    
-    return False
+    return True
 
 
 def check_phone_required(phone, require_phone=True):
