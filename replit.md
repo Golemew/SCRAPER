@@ -59,7 +59,7 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage
 - **Google Sheets**: Primary data persistence layer
   - Acts as both database and output format
-  - Range: "Sheet1!A:I" (9 columns: Name, Phone, Website, Email, Facebook URL, Category, Address, Google Maps URL, Timestamp)
+  - Range: "Sheet1!A:L" (12 columns: Name, Phone, Website, Email, Facebook URL, Category, Address, Google Maps URL, Rating, Reviews, Photos, Timestamp)
   - Deduplication by checking existing rows before appending
   - Service account authentication for programmatic access
   - Batch saves every 25 leads for data safety
@@ -71,20 +71,30 @@ Preferred communication style: Simple, everyday language.
   - Spreadsheet must be shared with service account email
 
 ### Business Logic
-- **Filtering Criteria**: Now fully configurable via toggles:
+- **Filtering Criteria**: Fully configurable via sidebar:
   - Phone number requirement: On by default, can be disabled
-  - "Only No Website" filter: Optional, filters to businesses with no website
-  - "Only Social Media" filter: Optional, filters to businesses with only FB/IG links
-  - All filters can be combined or disabled entirely
+  - Website filter dropdown with 6 options: all, has_website, no_website, social_only, no_real_website, has_any
+  - Reviews filter: min/max review count (0 = no filter) - great for finding new businesses
+  - Photos filter: min/max photo count (0 = no filter)
 - **Extra Features**:
-  - Email Extraction: Optionally scrapes emails from business websites
+  - Email Extraction: Enabled by default, scrapes emails from business websites (skips social media URLs)
   - Facebook Search: Optionally searches for Facebook pages matching criteria
+  - Rating & Reviews: Automatically extracted from Google Places API
+  - Photo Count: Extracted from Google Places API
 - **Target Count**: Refers to number of qualified businesses saved (not total scanned)
   - App continues searching until target saved count is reached
   - Progress shows: saved/target (scanned: X, filtered: Y)
 - **Batch Saving**: Saves every 25 leads to prevent data loss during long scraping sessions
 
 ## Recent Changes
+
+### January 25, 2026
+- **Added Reviews and Photos filters**:
+  - Min/max reviews filter to find new businesses (0-5 reviews = likely new)
+  - Min/max photos filter for additional filtering
+  - Rating, Reviews, and Photos now saved to Google Sheets (12 columns total)
+  - Website filter redesigned as dropdown with 6 options
+  - Email extraction now enabled by default and skips social media URLs
 
 ### January 18, 2026
 - **Added Email Extraction feature**:
