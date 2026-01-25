@@ -76,7 +76,7 @@ def initialize_sheet_headers(include_email=False, include_facebook=False):
     try:
         existing_rows = get_existing_rows()
         if not existing_rows:
-            headers = ["Name", "Phone", "Website", "Email", "Facebook URL", "Category", "Address", "Google Maps URL", "Rating", "Reviews", "Timestamp"]
+            headers = ["Name", "Phone", "Website", "Email", "Facebook URL", "Category", "Address", "Google Maps URL", "Rating", "Reviews", "Photos", "Timestamp"]
             service = get_sheets_service()
             body = {"values": [headers]}
             service.spreadsheets().values().update(

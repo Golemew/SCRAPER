@@ -201,6 +201,20 @@ with st.sidebar:
     )
     website_filter_value = website_filter[1]
     
+    st.markdown("**⭐ Reviews Filter** (0 = no filter)")
+    col_rev1, col_rev2 = st.columns(2)
+    with col_rev1:
+        min_reviews = st.number_input("Min Reviews:", min_value=0, max_value=10000, value=0, step=1)
+    with col_rev2:
+        max_reviews = st.number_input("Max Reviews:", min_value=0, max_value=10000, value=0, step=1, help="0 = no maximum")
+    
+    st.markdown("**📷 Photos Filter** (0 = no filter)")
+    col_ph1, col_ph2 = st.columns(2)
+    with col_ph1:
+        min_photos = st.number_input("Min Photos:", min_value=0, max_value=100, value=0, step=1)
+    with col_ph2:
+        max_photos = st.number_input("Max Photos:", min_value=0, max_value=100, value=0, step=1, help="0 = no maximum")
+    
     st.markdown("---")
     st.markdown("### 6️⃣ Start Search")
     
@@ -324,7 +338,22 @@ if start_scraping:
                             continue
                         
                         rating = details.get("rating") or ""
-                        reviews_count = details.get("reviews_count") or ""
+                        reviews_count = details.get("reviews_count") or 0
+                        photos_count = details.get("photos_count") or 0
+                        
+                        if min_reviews > 0 and (not reviews_count or reviews_count < min_reviews):
+                            businesses_filtered += 1
+                            continue
+                        if max_reviews > 0 and reviews_count and reviews_count > max_reviews:
+                            businesses_filtered += 1
+                            continue
+                        
+                        if min_photos > 0 and photos_count < min_photos:
+                            businesses_filtered += 1
+                            continue
+                        if max_photos > 0 and photos_count > max_photos:
+                            businesses_filtered += 1
+                            continue
                         
                         email = ""
                         if extract_emails and website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
@@ -346,6 +375,7 @@ if start_scraping:
                             "Google Maps URL": url,
                             "Rating": rating,
                             "Reviews": reviews_count,
+                            "Photos": photos_count,
                             "Timestamp": datetime.datetime.now().isoformat(),
                         }
                         
@@ -354,7 +384,7 @@ if start_scraping:
                         sheet_row = [
                             row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Email"],
                             row_data["Facebook URL"], row_data["Category"], row_data["Address"], 
-                            row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), row_data["Timestamp"]
+                            row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), str(row_data["Photos"]), row_data["Timestamp"]
                         ]
                         
                         new_sheet_rows.append(sheet_row)
@@ -412,6 +442,7 @@ if start_scraping:
                                 "Google Maps URL": "",
                                 "Rating": "",
                                 "Reviews": "",
+                                "Photos": "",
                                 "Timestamp": datetime.datetime.now().isoformat(),
                             }
                             fb_results.append(fb_row_data)
@@ -420,7 +451,7 @@ if start_scraping:
             if fb_results:
                 fb_sheet_rows = [
                     [r["Name"], r["Phone"], r["Website"], r["Email"], r["Facebook URL"], 
-                     r["Category"], r["Address"], r["Google Maps URL"], r["Rating"], r["Reviews"], r["Timestamp"]]
+                     r["Category"], r["Address"], r["Google Maps URL"], str(r["Rating"]), str(r["Reviews"]), str(r["Photos"]), r["Timestamp"]]
                     for r in fb_results
                 ]
                 append_to_sheet(fb_sheet_rows)
