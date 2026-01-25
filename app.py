@@ -80,22 +80,28 @@ with st.sidebar:
         st.caption("To change API keys, update environment variables:")
         st.code("GOOGLE_PLACES_API_KEY\nGOOGLE_SHEETS_SPREADSHEET_ID\nGOOGLE_SERVICE_ACCOUNT_JSON", language="text")
     
+    # Load filters from session state if available
+    def get_session_val(key, default):
+        return st.session_state.get(f"filter_{key}", default)
+
     st.markdown("### 1️⃣ Select Business Types")
     
-    use_custom_categories = st.toggle("Paste custom categories list", value=False)
+    use_custom_categories = st.toggle("Paste custom categories list", value=get_session_val("use_custom", False))
     
+    custom_categories_text = ""
     if use_custom_categories:
         custom_categories_text = st.text_area(
             "Paste categories (one per line):",
+            value=get_session_val("custom_cats", ""),
             placeholder="Dentist\nRoofing Contractor\nPlumber",
             help="Enter each business category on a new line"
         )
-        selected_types = [c.strip() for c in custom_categories_text.split("\n") if c.strip()]
+        selected_types = [c.strip() for c in (custom_categories_text or "").split("\n") if c.strip()]
     else:
         selected_types = st.multiselect(
             "Choose one or more categories:",
             options=sorted(GOOGLE_PLACE_TYPES),
-            default=[],
+            default=get_session_val("types", []),
             help="Hold Ctrl/Cmd to select multiple types",
             key="place_types"
         )
@@ -105,10 +111,13 @@ with st.sidebar:
     
     countries = sorted(LOCATIONS.keys())
     us_index = countries.index("United States") if "United States" in countries else 0
+    saved_country = get_session_val("country", "United States")
+    country_index = countries.index(saved_country) if saved_country in countries else us_index
+    
     selected_country = st.selectbox(
         "Select Country:",
         options=countries,
-        index=us_index,
+        index=country_index,
         help="Choose a country from Outscraper's supported locations",
         key="search_country"
     )
@@ -132,6 +141,7 @@ with st.sidebar:
                 selected = st.multiselect(
                     f"Cities in {state}:",
                     options=cities_in_state,
+                    default=get_session_val(f"cities_{state}", []),
                     key=f"cities_{state}",
                     label_visibility="collapsed"
                 )
@@ -140,7 +150,7 @@ with st.sidebar:
         selected_cities = st.multiselect(
             "Select Cities:",
             options=country_data,
-            default=[country_data[0]] if country_data else [],
+            default=get_session_val("cities", [country_data[0]] if country_data else []),
             help="Hold Ctrl/Cmd to select multiple cities",
             key="search_cities"
         )
@@ -156,7 +166,7 @@ with st.sidebar:
         "Number of qualified businesses to save:",
         min_value=10,
         max_value=5000,
-        value=1000,
+        value=get_session_val("target", 1000),
         step=50,
         help="The scraper will keep searching until it SAVES this many businesses"
     )
@@ -166,13 +176,13 @@ with st.sidebar:
     
     extract_emails = st.checkbox(
         "📧 Extract Emails from Websites",
-        value=True,
+        value=get_session_val("extract_emails", True),
         help="Automatically extract emails when a business has a website (disable to skip)"
     )
     
     search_facebook = st.checkbox(
         "📘 Also Search Facebook Pages",
-        value=False,
+        value=get_session_val("search_fb", False),
         help="Search Google for Facebook pages matching your business types and locations"
     )
     
@@ -181,22 +191,31 @@ with st.sidebar:
     
     require_phone = st.checkbox(
         "📞 Require Phone Number",
-        value=True,
+        value=get_session_val("require_phone", True),
         help="Only save businesses that have a phone number listed"
     )
     
+    website_options = [
+        ("All businesses", "all"),
+        ("Has real website (not social)", "has_website"),
+        ("No website at all", "no_website"),
+        ("Only social media (FB/IG)", "social_only"),
+        ("No real website (none or social only)", "no_real_website"),
+        ("Has any web presence (website or social)", "has_any"),
+    ]
+    saved_web_filter = get_session_val("web_filter", "all")
+    web_filter_index = 0
+    if saved_web_filter:
+        for i, opt in enumerate(website_options):
+            if opt[1] == saved_web_filter:
+                web_filter_index = i
+                break
+
     website_filter = st.selectbox(
         "🌐 Website Filter:",
-        options=[
-            ("All businesses", "all"),
-            ("Has real website (not social)", "has_website"),
-            ("No website at all", "no_website"),
-            ("Only social media (FB/IG)", "social_only"),
-            ("No real website (none or social only)", "no_real_website"),
-            ("Has any web presence (website or social)", "has_any"),
-        ],
+        options=website_options,
         format_func=lambda x: x[0],
-        index=0,
+        index=web_filter_index,
         help="Filter businesses by their web presence"
     )
     website_filter_value = website_filter[1]
@@ -204,19 +223,33 @@ with st.sidebar:
     st.markdown("**⭐ Reviews Filter** (0 = no filter)")
     col_rev1, col_rev2 = st.columns(2)
     with col_rev1:
-        min_reviews = st.number_input("Min Reviews:", min_value=0, max_value=10000, value=0, step=1)
+        min_reviews = st.number_input("Min Reviews:", min_value=0, max_value=10000, value=get_session_val("min_reviews", 0), step=1)
     with col_rev2:
-        max_reviews = st.number_input("Max Reviews:", min_value=0, max_value=10000, value=0, step=1, help="0 = no maximum")
+        max_reviews = st.number_input("Max Reviews:", min_value=0, max_value=10000, value=get_session_val("max_reviews", 0), step=1, help="0 = no maximum")
     
     st.markdown("**📷 Photos Filter** (0 = no filter)")
     col_ph1, col_ph2 = st.columns(2)
     with col_ph1:
-        min_photos = st.number_input("Min Photos:", min_value=0, max_value=100, value=0, step=1)
+        min_photos = st.number_input("Min Photos:", min_value=0, max_value=100, value=get_session_val("min_photos", 0), step=1)
     with col_ph2:
-        max_photos = st.number_input("Max Photos:", min_value=0, max_value=100, value=0, step=1, help="0 = no maximum")
+        max_photos = st.number_input("Max Photos:", min_value=0, max_value=100, value=get_session_val("max_photos", 0), step=1, help="0 = no maximum")
     
-    st.markdown("---")
-    st.markdown("### 6️⃣ Start Search")
+    # Save current filters to session state for persistence
+    st.session_state["filter_use_custom"] = use_custom_categories
+    if use_custom_categories:
+        st.session_state["filter_custom_cats"] = custom_categories_text
+    else:
+        st.session_state["filter_types"] = selected_types
+    st.session_state["filter_country"] = selected_country
+    st.session_state["filter_target"] = target_count
+    st.session_state["filter_extract_emails"] = extract_emails
+    st.session_state["filter_search_fb"] = search_facebook
+    st.session_state["filter_require_phone"] = require_phone
+    st.session_state["filter_web_filter"] = website_filter_value
+    st.session_state["filter_min_reviews"] = min_reviews
+    st.session_state["filter_max_reviews"] = max_reviews
+    st.session_state["filter_min_photos"] = min_photos
+    st.session_state["filter_max_photos"] = max_photos
     
     col_scrape, col_clear = st.columns(2)
     with col_scrape:
