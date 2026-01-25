@@ -69,7 +69,22 @@ def extract_emails_from_text(text: str) -> set:
     return valid_emails
 
 
-@retry(attempts=2, delay=0.5)
+def find_facebook_links(text: str, base_url: str) -> set:
+    if not text:
+        return set()
+    fb_links = set()
+    # Simple regex for facebook links
+    pattern = re.compile(r'https?://(?:www\.)?facebook\.com/[a-zA-Z0-9._-]+')
+    links = pattern.findall(text)
+    for link in links:
+        # Avoid common sharing links
+        if any(x in link.lower() for x in ['share.php', 'sharer.php', 'plugins']):
+            continue
+        fb_links.add(link)
+    return fb_links
+
+
+@retry(attempts=2, delay=1)
 def fetch_page_content(url: str, timeout: int = 10) -> str:
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -86,21 +101,23 @@ def fetch_page_content(url: str, timeout: int = 10) -> str:
         return ""
 
 
-def extract_email_from_website(website_url: str) -> str:
+def extract_email_from_website(website_url: str) -> tuple[str, str]:
     if not website_url:
-        return ""
+        return "", ""
     
     if 'facebook.com' in website_url.lower() or 'instagram.com' in website_url.lower():
-        return ""
+        return "", ""
     
     if not website_url.startswith(('http://', 'https://')):
         website_url = 'https://' + website_url
     
     all_emails = set()
+    fb_links = set()
     
     main_content = fetch_page_content(website_url)
     if main_content:
         all_emails.update(extract_emails_from_text(main_content))
+        fb_links.update(find_facebook_links(main_content, website_url))
     
     if not all_emails:
         parsed = urlparse(website_url)
@@ -111,17 +128,34 @@ def extract_email_from_website(website_url: str) -> str:
             content = fetch_page_content(contact_url)
             if content:
                 all_emails.update(extract_emails_from_text(content))
+                fb_links.update(find_facebook_links(content, contact_url))
             
             if all_emails:
                 break
     
+    # If still no email, try checking the facebook page's about section if we found one
+    # Note: Scraping FB directly is hard due to blocks, but we can look for mailto links in the text
+    best_fb = sorted(fb_links)[0] if fb_links else ""
+    if not all_emails and best_fb:
+        # We try to fetch the FB page content - sometimes public pages show info in the source
+        fb_content = fetch_page_content(best_fb)
+        if fb_content:
+            all_emails.update(extract_emails_from_text(fb_content))
+
+    email = ""
     if all_emails:
         priority_prefixes = ['info@', 'contact@', 'hello@', 'office@', 'admin@', 'sales@']
+        found_priority = False
         for prefix in priority_prefixes:
-            for email in all_emails:
-                if email.startswith(prefix):
-                    return email
+            for e in all_emails:
+                if e.startswith(prefix):
+                    email = e
+                    found_priority = True
+                    break
+            if found_priority:
+                break
         
-        return sorted(all_emails)[0]
+        if not email:
+            email = sorted(all_emails)[0]
     
-    return ""
+    return email, best_fb

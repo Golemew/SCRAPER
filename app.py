@@ -356,13 +356,15 @@ if start_scraping:
                             continue
                         
                         email = ""
+                        facebook_url = ""
                         if extract_emails and website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
                             status_text.markdown(f"📧 Extracting email from {website[:50]}...")
-                            email = extract_email_from_website(website)
+                            # Attempt extraction from website, which now includes FB link following
+                            email, fb_from_site = extract_email_from_website(website)
                             if email:
                                 emails_found += 1
-                        
-                        facebook_url = ""
+                            if fb_from_site:
+                                facebook_url = fb_from_site
                         
                         row_data = {
                             "Name": name,
