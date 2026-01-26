@@ -280,6 +280,16 @@ with st.sidebar:
     with col_ph2:
         max_photos = st.number_input("Max Photos:", min_value=0, max_value=100, value=get_session_val("max_photos", 0), step=1, help="0 = no maximum")
     
+    st.markdown("**🔗 Filter Logic for Reviews & Photos**")
+    filter_logic = st.radio(
+        "How should reviews and photos filters combine?",
+        options=["AND (must pass ALL filters)", "OR (must pass ANY filter)"],
+        index=0 if get_session_val("filter_logic", "AND") == "AND" else 1,
+        help="AND = business must meet ALL filter criteria. OR = business passes if it meets ANY one filter.",
+        horizontal=True
+    )
+    filter_logic_value = "AND" if "AND" in filter_logic else "OR"
+    
     # Save current filters to session state for persistence
     st.session_state["filter_use_custom"] = use_custom_categories
     if use_custom_categories:
@@ -296,6 +306,7 @@ with st.sidebar:
     st.session_state["filter_max_reviews"] = max_reviews
     st.session_state["filter_min_photos"] = min_photos
     st.session_state["filter_max_photos"] = max_photos
+    st.session_state["filter_filter_logic"] = filter_logic_value
     st.session_state["filter_search_mode"] = search_mode
     st.session_state["filter_free_sources"] = selected_free_sources
     
@@ -428,19 +439,43 @@ if start_scraping:
                             reviews_count = details.get("reviews_count") or 0
                             photos_count = details.get("photos_count") or 0
                             
+                            # Check reviews filter
+                            reviews_pass = True
                             if min_reviews > 0 and (not reviews_count or reviews_count < min_reviews):
-                                businesses_filtered += 1
-                                continue
+                                reviews_pass = False
                             if max_reviews > 0 and reviews_count and reviews_count > max_reviews:
-                                businesses_filtered += 1
-                                continue
+                                reviews_pass = False
                             
+                            # Check photos filter
+                            photos_pass = True
                             if min_photos > 0 and photos_count < min_photos:
-                                businesses_filtered += 1
-                                continue
+                                photos_pass = False
                             if max_photos > 0 and photos_count > max_photos:
-                                businesses_filtered += 1
-                                continue
+                                photos_pass = False
+                            
+                            # Apply AND/OR logic for reviews and photos filters
+                            has_reviews_filter = min_reviews > 0 or max_reviews > 0
+                            has_photos_filter = min_photos > 0 or max_photos > 0
+                            
+                            if has_reviews_filter or has_photos_filter:
+                                if filter_logic_value == "AND":
+                                    # Must pass ALL active filters
+                                    if has_reviews_filter and not reviews_pass:
+                                        businesses_filtered += 1
+                                        continue
+                                    if has_photos_filter and not photos_pass:
+                                        businesses_filtered += 1
+                                        continue
+                                else:
+                                    # OR logic: must pass ANY ONE active filter
+                                    passes_any = False
+                                    if has_reviews_filter and reviews_pass:
+                                        passes_any = True
+                                    if has_photos_filter and photos_pass:
+                                        passes_any = True
+                                    if not passes_any:
+                                        businesses_filtered += 1
+                                        continue
                             
                             email = ""
                             facebook_url = ""
