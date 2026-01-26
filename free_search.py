@@ -120,6 +120,12 @@ FREE_SOURCES = {
         "name": "Craigslist",
         "site": "craigslist.org",
         "enabled": True
+    },
+    "web_search": {
+        "name": "Web Search (find websites)",
+        "site": "",
+        "enabled": True,
+        "is_general_search": True
     }
 }
 
@@ -181,6 +187,70 @@ def search_google_site(query: str, site: str, num_results: int = 10) -> list:
         
     except Exception as e:
         print(f"Google site search error for '{query}' on {site}: {e}")
+        return []
+
+
+@retry(attempts=3, delay=1)
+def search_google_general(query: str, num_results: int = 10) -> list:
+    """Search Google without site restriction to find business websites."""
+    search_url = f"https://www.google.com/search?q={quote_plus(query)}&num={num_results}"
+    
+    try:
+        response = requests.get(search_url, headers=HEADERS, timeout=15)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        results = []
+        seen_domains = set()
+        
+        skip_domains = [
+            'google.com', 'youtube.com', 'facebook.com', 'instagram.com', 
+            'twitter.com', 'linkedin.com', 'yelp.com', 'yellowpages.com',
+            'bbb.org', 'mapquest.com', 'tripadvisor.com', 'pinterest.com',
+            'wikipedia.org', 'reddit.com', 'amazon.com', 'ebay.com',
+            'craigslist.org', 'indeed.com', 'glassdoor.com', 'angi.com',
+            'thumbtack.com', 'houzz.com', 'homeadvisor.com', 'nextdoor.com',
+            'manta.com', 'clutch.co', 'crunchbase.com', 'bark.com'
+        ]
+        
+        for link in soup.find_all('a', href=True):
+            href = link.get('href', '')
+            
+            if '/url?q=' in href:
+                actual_url = href.split('/url?q=')[1].split('&')[0]
+                actual_url = unquote(actual_url)
+            else:
+                continue
+            
+            if not actual_url.startswith('http'):
+                continue
+            
+            try:
+                from urllib.parse import urlparse
+                parsed = urlparse(actual_url)
+                domain = parsed.netloc.lower().replace('www.', '')
+            except:
+                continue
+            
+            if any(skip in domain for skip in skip_domains):
+                continue
+            
+            if domain in seen_domains:
+                continue
+            
+            clean_url = actual_url.split('&')[0].rstrip('/')
+            if len(clean_url) > 15:
+                seen_domains.add(domain)
+                results.append({
+                    'url': clean_url,
+                    'domain': domain
+                })
+        
+        return results[:num_results]
+        
+    except Exception as e:
+        print(f"Google general search error for '{query}': {e}")
         return []
 
 
@@ -294,25 +364,51 @@ def search_free_sources(business_type: str, location: str,
             progress_callback(f"Searching {source['name']}... ({idx+1}/{total_sources})")
         
         query = f'"{business_type}" "{location}"'
-        urls = search_google_site(query, source['site'], results_per_source)
         
-        for url in urls:
-            if extract_details:
-                details = extract_details_from_page(url, source_key)
-            else:
-                details = {
-                    'name': extract_name_from_url(url, source['name']),
-                    'phone': '',
-                    'email': '',
-                    'address': '',
-                    'website': '',
-                    'source_url': url,
-                    'source': source['name']
-                }
+        if source.get('is_general_search'):
+            web_results = search_google_general(query, results_per_source)
+            for web_result in web_results:
+                url = web_result['url']
+                domain = web_result['domain']
+                
+                if extract_details:
+                    details = extract_details_from_page(url, source_key)
+                    if not details.get('website'):
+                        details['website'] = url
+                else:
+                    details = {
+                        'name': domain.split('.')[0].title(),
+                        'phone': '',
+                        'email': '',
+                        'address': '',
+                        'website': url,
+                        'source_url': url,
+                        'source': source['name']
+                    }
+                
+                details['business_type'] = business_type
+                details['location'] = location
+                all_results.append(details)
+        else:
+            urls = search_google_site(query, source['site'], results_per_source)
             
-            details['business_type'] = business_type
-            details['location'] = location
-            all_results.append(details)
+            for url in urls:
+                if extract_details:
+                    details = extract_details_from_page(url, source_key)
+                else:
+                    details = {
+                        'name': extract_name_from_url(url, source['name']),
+                        'phone': '',
+                        'email': '',
+                        'address': '',
+                        'website': '',
+                        'source_url': url,
+                        'source': source['name']
+                    }
+                
+                details['business_type'] = business_type
+                details['location'] = location
+                all_results.append(details)
         
         time.sleep(1)
     

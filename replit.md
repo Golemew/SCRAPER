@@ -104,6 +104,7 @@ Preferred communication style: Simple, everyday language.
   - **Service-Specific**: Angi, Thumbtack, Houzz, HomeAdvisor, Bark
   - **Industry**: TripAdvisor, OpenTable, Healthgrades, Avvo, Clutch, Crunchbase
   - **Local**: Nextdoor, Craigslist
+  - **General**: Web Search (finds actual business websites, not directory listings)
   - Select/deselect individual sources via multi-select dropdown
   - Extracts business name, phone, email, address, website from each source
   - Deduplication across all sources to prevent duplicates
