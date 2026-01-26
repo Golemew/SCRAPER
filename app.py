@@ -8,6 +8,7 @@ from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_h
 from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS
 from email_extractor import extract_email_from_website
 from facebook_search import search_facebook_pages
+from free_search import FREE_SOURCES, search_all_free_sources, get_source_options
 
 st.set_page_config(
     page_title="Google Places Business Scraper",
@@ -84,6 +85,51 @@ with st.sidebar:
     def get_session_val(key, default):
         return st.session_state.get(f"filter_{key}", default)
 
+    st.markdown("### 0️⃣ Search Mode")
+    
+    saved_search_mode = get_session_val("search_mode", "Google Places (Paid)")
+    mode_options = ["Google Places (Paid)", "Free Mode (25+ Sources)", "Both"]
+    mode_index = mode_options.index(saved_search_mode) if saved_search_mode in mode_options else 0
+    
+    search_mode = st.radio(
+        "Choose search mode:",
+        options=mode_options,
+        index=mode_index,
+        help="Google Places uses your API quota. Free Mode scrapes public directories at no cost."
+    )
+    
+    selected_free_sources = []
+    if search_mode in ["Free Mode (25+ Sources)", "Both"]:
+        with st.expander("🆓 Configure Free Sources", expanded=True):
+            st.caption("Select which directories to search (all selected by default)")
+            
+            source_options = list(FREE_SOURCES.keys())
+            source_names = [FREE_SOURCES[s]['name'] for s in source_options]
+            
+            col_all, col_none = st.columns(2)
+            with col_all:
+                if st.button("Select All", key="select_all_sources"):
+                    st.session_state["free_sources"] = source_options
+                    st.rerun()
+            with col_none:
+                if st.button("Clear All", key="clear_all_sources"):
+                    st.session_state["free_sources"] = []
+                    st.rerun()
+            
+            saved_sources = get_session_val("free_sources", source_options)
+            valid_saved_sources = [s for s in saved_sources if s in source_options]
+            default_sources = valid_saved_sources if valid_saved_sources else source_options
+            selected_free_sources = st.multiselect(
+                "Sources to search:",
+                options=source_options,
+                default=default_sources,
+                format_func=lambda x: FREE_SOURCES[x]['name'],
+                key="free_sources_select"
+            )
+            
+            st.info(f"**{len(selected_free_sources)}** sources selected")
+    
+    st.markdown("---")
     st.markdown("### 1️⃣ Select Business Types")
     
     use_custom_categories = st.toggle("Paste custom categories list", value=get_session_val("use_custom", False))
@@ -250,6 +296,8 @@ with st.sidebar:
     st.session_state["filter_max_reviews"] = max_reviews
     st.session_state["filter_min_photos"] = min_photos
     st.session_state["filter_max_photos"] = max_photos
+    st.session_state["filter_search_mode"] = search_mode
+    st.session_state["filter_free_sources"] = selected_free_sources
     
     col_scrape, col_clear = st.columns(2)
     with col_scrape:
@@ -270,6 +318,8 @@ if start_scraping:
         st.error("❌ Please select at least one business type")
     elif not areas:
         st.error("❌ Please select at least one location")
+    elif search_mode in ["Free Mode (25+ Sources)", "Both"] and not selected_free_sources:
+        st.error("❌ Please select at least one free source to search")
     else:
         with st.spinner("🔄 Initializing..."):
             initialize_sheet_headers()
@@ -293,7 +343,8 @@ if start_scraping:
             st.session_state['existing_fb_urls'] = existing_fb_urls
         
         st.markdown("---")
-        st.markdown(f"## 🔎 Searching for Businesses (Found {initial_saved_count} in sheet)")
+        mode_label = search_mode.split(" (")[0]
+        st.markdown(f"## 🔎 Searching for Businesses - {mode_label} (Found {initial_saved_count} in sheet)")
         
         progress_container = st.container()
         
@@ -309,131 +360,232 @@ if start_scraping:
         businesses_filtered = 0
         businesses_duplicates = 0
         emails_found = 0
+        free_mode_found = 0
         
         current_session_saved = 0
         
-        search_round = 0
-        max_rounds = 50
-        
-        while current_session_saved < target_count and search_round < max_rounds:
-            search_round += 1
+        # ==================== GOOGLE PLACES SEARCH ====================
+        if search_mode in ["Google Places (Paid)", "Both"]:
+            search_round = 0
+            max_rounds = 50
             
-            for area in areas:
-                if current_session_saved >= target_count:
-                    break
-                    
-                for idx, category in enumerate(selected_types):
+            while current_session_saved < target_count and search_round < max_rounds:
+                search_round += 1
+                
+                for area in areas:
                     if current_session_saved >= target_count:
                         break
-                    
-                    progress_value = min(current_session_saved / target_count, 0.99)
-                    progress_bar.progress(progress_value)
-                    total_display = st.session_state.get('total_saved_to_date', 0) + current_session_saved
-                    extra_info = f" | Emails: {emails_found}" if extract_emails else ""
-                    status_text.markdown(
-                        f"**Round {search_round}:** Searching `{category}` in `{area}`... "
-                        f"**{current_session_saved}/{target_count} this session** (Total: {total_display}, Scanned: {businesses_found}{extra_info})"
-                    )
-                    
-                    places = search_places(category, area, search_round)
-                
-                    if not places:
-                        continue
-                    
-                    for p in places:
+                        
+                    for idx, category in enumerate(selected_types):
                         if current_session_saved >= target_count:
                             break
                         
-                        name = p.get("name", "").strip()
-                        if not name:
+                        progress_value = min(current_session_saved / target_count, 0.99)
+                        progress_bar.progress(progress_value)
+                        total_display = st.session_state.get('total_saved_to_date', 0) + current_session_saved
+                        extra_info = f" | Emails: {emails_found}" if extract_emails else ""
+                        status_text.markdown(
+                            f"**Round {search_round}:** Searching `{category}` in `{area}`... "
+                            f"**{current_session_saved}/{target_count} this session** (Total: {total_display}, Scanned: {businesses_found}{extra_info})"
+                        )
+                        
+                        places = search_places(category, area, search_round)
+                    
+                        if not places:
                             continue
                         
-                        place_id = p.get("place_id")
-                        address = p.get("formatted_address", "")
-                        businesses_found += 1
-                        
-                        details = get_place_details(place_id) or {}
-                        phone = (details.get("phone") or "").strip()
-                        website = details.get("website")
-                        url = details.get("maps_url")
-                        
-                        key = (name.lower(), phone.lower())
-                        if key in lookup:
-                            businesses_duplicates += 1
-                            continue
-                        
-                        if not check_phone_required(phone, require_phone):
-                            businesses_filtered += 1
-                            continue
-                        
-                        if not should_keep_business(website, website_filter_value):
-                            businesses_filtered += 1
-                            continue
-                        
-                        rating = details.get("rating") or ""
-                        reviews_count = details.get("reviews_count") or 0
-                        photos_count = details.get("photos_count") or 0
-                        
-                        if min_reviews > 0 and (not reviews_count or reviews_count < min_reviews):
-                            businesses_filtered += 1
-                            continue
-                        if max_reviews > 0 and reviews_count and reviews_count > max_reviews:
-                            businesses_filtered += 1
-                            continue
-                        
-                        if min_photos > 0 and photos_count < min_photos:
-                            businesses_filtered += 1
-                            continue
-                        if max_photos > 0 and photos_count > max_photos:
-                            businesses_filtered += 1
-                            continue
-                        
-                        email = ""
-                        facebook_url = ""
-                        if website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
-                            if extract_emails:
-                                status_text.markdown(f"📧 Extracting email and FB link from {website[:50]}...")
-                                # This returns both, even if email is found first
-                                email, facebook_url = extract_email_from_website(website)
-                                if email:
-                                    emails_found += 1
-                        
-                        row_data = {
-                            "Name": name,
-                            "Phone": phone,
-                            "Website": website,
-                            "Email": email,
-                            "Facebook URL": facebook_url,
-                            "Category": category,
-                            "Address": address,
-                            "Google Maps URL": url,
-                            "Rating": rating,
-                            "Reviews": reviews_count,
-                            "Photos": photos_count,
-                            "Timestamp": datetime.datetime.now().isoformat(),
-                        }
-                        
-                        final_results.append(row_data)
-                        
-                        sheet_row = [
-                            row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Email"],
-                            row_data["Facebook URL"], row_data["Category"], row_data["Address"], 
-                            row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), str(row_data["Photos"]), row_data["Timestamp"]
-                        ]
-                        
-                        new_sheet_rows.append(sheet_row)
-                        batch_rows.append(sheet_row)
-                        current_session_saved += 1
-                        lookup.add(key)
+                        for p in places:
+                            if current_session_saved >= target_count:
+                                break
+                            
+                            name = p.get("name", "").strip()
+                            if not name:
+                                continue
+                            
+                            place_id = p.get("place_id")
+                            address = p.get("formatted_address", "")
+                            businesses_found += 1
+                            
+                            details = get_place_details(place_id) or {}
+                            phone = (details.get("phone") or "").strip()
+                            website = details.get("website")
+                            url = details.get("maps_url")
+                            
+                            key = (name.lower(), phone.lower())
+                            if key in lookup:
+                                businesses_duplicates += 1
+                                continue
+                            
+                            if not check_phone_required(phone, require_phone):
+                                businesses_filtered += 1
+                                continue
+                            
+                            if not should_keep_business(website, website_filter_value):
+                                businesses_filtered += 1
+                                continue
+                            
+                            rating = details.get("rating") or ""
+                            reviews_count = details.get("reviews_count") or 0
+                            photos_count = details.get("photos_count") or 0
+                            
+                            if min_reviews > 0 and (not reviews_count or reviews_count < min_reviews):
+                                businesses_filtered += 1
+                                continue
+                            if max_reviews > 0 and reviews_count and reviews_count > max_reviews:
+                                businesses_filtered += 1
+                                continue
+                            
+                            if min_photos > 0 and photos_count < min_photos:
+                                businesses_filtered += 1
+                                continue
+                            if max_photos > 0 and photos_count > max_photos:
+                                businesses_filtered += 1
+                                continue
+                            
+                            email = ""
+                            facebook_url = ""
+                            if website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
+                                if extract_emails:
+                                    status_text.markdown(f"📧 Extracting email and FB link from {website[:50]}...")
+                                    email, facebook_url = extract_email_from_website(website)
+                                    if email:
+                                        emails_found += 1
+                            
+                            row_data = {
+                                "Name": name,
+                                "Phone": phone,
+                                "Website": website,
+                                "Email": email,
+                                "Facebook URL": facebook_url,
+                                "Category": category,
+                                "Address": address,
+                                "Google Maps URL": url,
+                                "Rating": rating,
+                                "Reviews": reviews_count,
+                                "Photos": photos_count,
+                                "Timestamp": datetime.datetime.now().isoformat(),
+                            }
+                            
+                            final_results.append(row_data)
+                            
+                            sheet_row = [
+                                row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Email"],
+                                row_data["Facebook URL"], row_data["Category"], row_data["Address"], 
+                                row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), str(row_data["Photos"]), row_data["Timestamp"]
+                            ]
+                            
+                            new_sheet_rows.append(sheet_row)
+                            batch_rows.append(sheet_row)
+                            current_session_saved += 1
+                            lookup.add(key)
 
-                        if len(batch_rows) >= 25:
-                            status_text.markdown(f"💾 **Saving batch of 25 leads to Google Sheets...**")
-                            append_to_sheet(batch_rows)
-                            batch_rows = []
+                            if len(batch_rows) >= 25:
+                                status_text.markdown(f"💾 **Saving batch of 25 leads to Google Sheets...**")
+                                append_to_sheet(batch_rows)
+                                batch_rows = []
+                
+                if search_round > 1 and current_session_saved < 10 * search_round:
+                    st.warning(f"⚠️ Limited results available. Saved {current_session_saved} qualified businesses after {search_round} rounds.")
+                    break
+        
+        # Save any remaining batch from Google Places
+        if batch_rows:
+            with st.spinner("💾 Saving Google Places leads..."):
+                append_to_sheet(batch_rows)
+                batch_rows = []
+        
+        # ==================== FREE MODE SEARCH ====================
+        if search_mode in ["Free Mode (25+ Sources)", "Both"]:
+            st.markdown("---")
+            st.markdown("## 🆓 Free Mode - Searching Public Directories...")
             
-            if search_round > 1 and current_session_saved < 10 * search_round:
-                st.warning(f"⚠️ Limited results available. Saved {current_session_saved} qualified businesses after {search_round} rounds.")
-                break
+            free_progress = st.progress(0)
+            free_status = st.empty()
+            
+            remaining_target = target_count - current_session_saved
+            if remaining_target <= 0:
+                free_status.markdown("✅ Target already reached from Google Places search")
+            else:
+                def update_free_progress(msg):
+                    free_status.markdown(msg)
+                
+                def update_free_status(msg):
+                    free_status.markdown(f"**{msg}**")
+                
+                free_results = search_all_free_sources(
+                    categories=selected_types,
+                    locations=areas,
+                    selected_sources=selected_free_sources,
+                    target_count=remaining_target,
+                    results_per_source=5,
+                    extract_details=True,
+                    progress_callback=update_free_progress,
+                    status_callback=update_free_status
+                )
+                
+                free_batch = []
+                for fr in free_results:
+                    name = fr.get('name', '').strip()
+                    phone = fr.get('phone', '').strip()
+                    email = fr.get('email', '')
+                    website = fr.get('website', '')
+                    
+                    key = (name.lower(), phone.lower() if phone else '')
+                    if key in lookup and key[0]:
+                        businesses_duplicates += 1
+                        continue
+                    
+                    if require_phone and not phone:
+                        businesses_filtered += 1
+                        continue
+                    
+                    if not should_keep_business(website, website_filter_value):
+                        businesses_filtered += 1
+                        continue
+                    
+                    row_data = {
+                        "Name": name,
+                        "Phone": phone,
+                        "Website": website,
+                        "Email": email,
+                        "Facebook URL": fr.get('source_url', '') if 'facebook' in fr.get('source', '').lower() else '',
+                        "Category": fr.get('business_type', ''),
+                        "Address": fr.get('address', '') or fr.get('location', ''),
+                        "Google Maps URL": "",
+                        "Rating": "",
+                        "Reviews": "",
+                        "Photos": "",
+                        "Timestamp": datetime.datetime.now().isoformat(),
+                    }
+                    
+                    if not row_data["Facebook URL"] and 'facebook' not in fr.get('source', '').lower():
+                        row_data["Facebook URL"] = ""
+                    
+                    source_note = f" (via {fr.get('source', 'Free')})"
+                    row_data["Category"] = fr.get('business_type', '') + source_note
+                    
+                    final_results.append(row_data)
+                    
+                    sheet_row = [
+                        row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Email"],
+                        row_data["Facebook URL"], row_data["Category"], row_data["Address"], 
+                        row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), str(row_data["Photos"]), row_data["Timestamp"]
+                    ]
+                    
+                    free_batch.append(sheet_row)
+                    current_session_saved += 1
+                    free_mode_found += 1
+                    lookup.add(key)
+                    
+                    if len(free_batch) >= 25:
+                        append_to_sheet(free_batch)
+                        free_batch = []
+                
+                if free_batch:
+                    append_to_sheet(free_batch)
+                
+                free_progress.progress(1.0)
+                free_status.markdown(f"✅ Free Mode complete! Found **{free_mode_found}** leads from {len(selected_free_sources)} sources")
         
         if batch_rows:
             with st.spinner("💾 Saving final leads..."):
@@ -506,16 +658,18 @@ if start_scraping:
             st.markdown("---")
             st.success(f"✅ Successfully saved **{current_session_saved} new businesses** to Google Sheets!")
             
-            cols = st.columns(5)
+            cols = st.columns(6)
             with cols[0]:
                 st.metric("📍 Scanned", businesses_found)
             with cols[1]:
                 st.metric("✨ Saved", current_session_saved)
             with cols[2]:
-                st.metric("🚫 Filtered", businesses_filtered)
+                st.metric("🆓 Free Mode", free_mode_found)
             with cols[3]:
-                st.metric("🔄 Duplicates", businesses_duplicates)
+                st.metric("🚫 Filtered", businesses_filtered)
             with cols[4]:
+                st.metric("🔄 Duplicates", businesses_duplicates)
+            with cols[5]:
                 st.metric("📧 Emails", emails_found)
             
             st.session_state['results'] = final_results

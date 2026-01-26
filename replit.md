@@ -88,6 +88,21 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### January 26, 2026
+- **Added Free Mode - Search 25+ public directories at no cost**:
+  - New search mode selector: Google Places (Paid), Free Mode, or Both
+  - `free_search.py`: Comprehensive module to search 25+ free public directories via Google site: searches
+  - **Social Networks**: Facebook, Instagram, LinkedIn, Twitter/X, Pinterest
+  - **Business Directories**: Yelp, Yellow Pages, BBB, Manta, MapQuest
+  - **Service-Specific**: Angi, Thumbtack, Houzz, HomeAdvisor, Bark
+  - **Industry**: TripAdvisor, OpenTable, Healthgrades, Avvo, Clutch, Crunchbase
+  - **Local**: Nextdoor, Craigslist
+  - Select/deselect individual sources via multi-select dropdown
+  - Extracts business name, phone, email, address, website from each source
+  - Deduplication across all sources to prevent duplicates
+  - No API key required - completely free web scraping
+  - Can run independently or alongside Google Places search
+
 ### January 25, 2026
 - **Added Reviews and Photos filters**:
   - Min/max reviews filter to find new businesses (0-5 reviews = likely new)
