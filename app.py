@@ -214,7 +214,7 @@ with st.sidebar:
     website_filter = st.selectbox(
         "🌐 Website Filter:",
         options=website_options,
-        format_func=lambda x: x[0],
+        format_func=lambda x: x[0] if x else "",
         index=web_filter_index,
         help="Filter businesses by their web presence"
     )
@@ -390,14 +390,13 @@ if start_scraping:
                         
                         email = ""
                         facebook_url = ""
-                        if extract_emails and website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
-                            status_text.markdown(f"📧 Extracting email from {website[:50]}...")
-                            # Attempt extraction from website, which now includes FB link following
-                            email, fb_from_site = extract_email_from_website(website)
-                            if email:
-                                emails_found += 1
-                            if fb_from_site:
-                                facebook_url = fb_from_site
+                        if website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
+                            if extract_emails:
+                                status_text.markdown(f"📧 Extracting email and FB link from {website[:50]}...")
+                                # This returns both, even if email is found first
+                                email, facebook_url = extract_email_from_website(website)
+                                if email:
+                                    emails_found += 1
                         
                         row_data = {
                             "Name": name,
