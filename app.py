@@ -499,6 +499,7 @@ if start_scraping:
                                 "Reviews": reviews_count,
                                 "Photos": photos_count,
                                 "Timestamp": datetime.datetime.now().isoformat(),
+                                "Source": "Google Places",
                             }
                             
                             final_results.append(row_data)
@@ -506,7 +507,7 @@ if start_scraping:
                             sheet_row = [
                                 row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Email"],
                                 row_data["Facebook URL"], row_data["Category"], row_data["Address"], 
-                                row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), str(row_data["Photos"]), row_data["Timestamp"]
+                                row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), str(row_data["Photos"]), row_data["Timestamp"], row_data["Source"]
                             ]
                             
                             new_sheet_rows.append(sheet_row)
@@ -578,33 +579,33 @@ if start_scraping:
                         businesses_filtered += 1
                         continue
                     
+                    source_name = fr.get('source', 'Free Mode')
+                    category_with_source = fr.get('business_type', '') + f" (via {source_name})"
                     row_data = {
                         "Name": name,
                         "Phone": phone,
                         "Website": website,
                         "Email": email,
-                        "Facebook URL": fr.get('source_url', '') if 'facebook' in fr.get('source', '').lower() else '',
-                        "Category": fr.get('business_type', ''),
+                        "Facebook URL": fr.get('source_url', '') if 'facebook' in source_name.lower() else '',
+                        "Category": category_with_source,
                         "Address": fr.get('address', '') or fr.get('location', ''),
                         "Google Maps URL": "",
                         "Rating": "",
                         "Reviews": "",
                         "Photos": "",
                         "Timestamp": datetime.datetime.now().isoformat(),
+                        "Source": source_name,
                     }
                     
-                    if not row_data["Facebook URL"] and 'facebook' not in fr.get('source', '').lower():
+                    if not row_data["Facebook URL"] and 'facebook' not in source_name.lower():
                         row_data["Facebook URL"] = ""
-                    
-                    source_note = f" (via {fr.get('source', 'Free')})"
-                    row_data["Category"] = fr.get('business_type', '') + source_note
                     
                     final_results.append(row_data)
                     
                     sheet_row = [
                         row_data["Name"], row_data["Phone"], row_data["Website"], row_data["Email"],
                         row_data["Facebook URL"], row_data["Category"], row_data["Address"], 
-                        row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), str(row_data["Photos"]), row_data["Timestamp"]
+                        row_data["Google Maps URL"], str(row_data["Rating"]), str(row_data["Reviews"]), str(row_data["Photos"]), row_data["Timestamp"], row_data["Source"]
                     ]
                     
                     free_batch.append(sheet_row)
@@ -665,6 +666,7 @@ if start_scraping:
                                 "Reviews": "",
                                 "Photos": "",
                                 "Timestamp": datetime.datetime.now().isoformat(),
+                                "Source": "Facebook Search",
                             }
                             fb_results.append(fb_row_data)
                             existing_fb.add(fb_url.lower())
@@ -672,7 +674,7 @@ if start_scraping:
             if fb_results:
                 fb_sheet_rows = [
                     [r["Name"], r["Phone"], r["Website"], r["Email"], r["Facebook URL"], 
-                     r["Category"], r["Address"], r["Google Maps URL"], str(r["Rating"]), str(r["Reviews"]), str(r["Photos"]), r["Timestamp"]]
+                     r["Category"], r["Address"], r["Google Maps URL"], str(r["Rating"]), str(r["Reviews"]), str(r["Photos"]), r["Timestamp"], r["Source"]]
                     for r in fb_results
                 ]
                 append_to_sheet(fb_sheet_rows)

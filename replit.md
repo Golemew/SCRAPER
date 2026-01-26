@@ -59,7 +59,7 @@ Preferred communication style: Simple, everyday language.
 ### Data Storage
 - **Google Sheets**: Primary data persistence layer
   - Acts as both database and output format
-  - Range: "Sheet1!A:L" (12 columns: Name, Phone, Website, Email, Facebook URL, Category, Address, Google Maps URL, Rating, Reviews, Photos, Timestamp)
+  - Range: "Sheet1!A:M" (13 columns: Name, Phone, Website, Email, Facebook URL, Category, Address, Google Maps URL, Rating, Reviews, Photos, Timestamp, Source)
   - Deduplication by checking existing rows before appending
   - Service account authentication for programmatic access
   - Batch saves every 25 leads for data safety
