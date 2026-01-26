@@ -89,6 +89,13 @@ Preferred communication style: Simple, everyday language.
 ## Recent Changes
 
 ### January 26, 2026
+- **Added AND/OR filter logic selector**:
+  - New radio button to choose how reviews and photos filters combine
+  - AND mode: business must pass ALL active filters (reviews AND photos)
+  - OR mode: business must pass ANY ONE of the active filters
+  - Filter logic preference saved to session state for persistence
+  - Enables more flexible filtering strategies (e.g., find businesses with low reviews OR few photos)
+
 - **Added Free Mode - Search 25+ public directories at no cost**:
   - New search mode selector: Google Places (Paid), Free Mode, or Both
   - `free_search.py`: Comprehensive module to search 25+ free public directories via Google site: searches
