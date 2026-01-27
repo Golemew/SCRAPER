@@ -72,6 +72,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Business Logic
 - **Filtering Criteria**: Fully configurable via sidebar:
+  - Exclude chains & franchises: Toggle to filter out 1,300+ known chain businesses
   - Phone number requirement: On by default, can be disabled
   - Website filter dropdown with 6 options: all, has_website, no_website, social_only, no_real_website, has_any
   - Reviews filter: min/max review count (0 = no filter) - great for finding new businesses

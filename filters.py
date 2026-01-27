@@ -61,3 +61,26 @@ def check_phone_required(phone, require_phone=True):
     if not require_phone:
         return True
     return bool(phone and phone.strip())
+
+
+def is_chain_or_franchise(business_name, chain_list):
+    """
+    Check if a business name matches a known chain or franchise.
+    
+    Args:
+        business_name: The name of the business
+        chain_list: List of known chain/franchise names (lowercase)
+    
+    Returns:
+        True if the business appears to be a chain/franchise
+    """
+    if not business_name:
+        return False
+    
+    name_lower = business_name.lower().strip()
+    
+    for chain in chain_list:
+        if chain in name_lower or name_lower.startswith(chain):
+            return True
+    
+    return False

@@ -7,6 +7,378 @@ GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_API_KEY")
 GOOGLE_SHEETS_SPREADSHEET_ID = os.getenv("GOOGLE_SHEETS_SPREADSHEET_ID")
 GOOGLE_SHEETS_RANGE = "Sheet1!A:M"
 
+CHAIN_FRANCHISES = [
+    # Fast Food
+    "mcdonald's", "mcdonalds", "burger king", "wendy's", "wendys", "taco bell", 
+    "kfc", "kentucky fried chicken", "chick-fil-a", "chickfila", "popeyes", 
+    "sonic drive-in", "sonic", "arby's", "arbys", "jack in the box", "carl's jr", 
+    "carls jr", "hardee's", "hardees", "whataburger", "five guys", "in-n-out", 
+    "in n out", "shake shack", "white castle", "checkers", "rally's", "rallys",
+    "del taco", "el pollo loco", "wingstop", "zaxby's", "zaxbys", "raising cane's",
+    "raising canes", "culver's", "culvers", "cook out", "bojangles", "church's chicken",
+    "long john silver's", "captain d's", "chester's chicken", "krystal",
+    
+    # Coffee & Bakery
+    "starbucks", "dunkin", "dunkin donuts", "tim hortons", "peet's coffee", 
+    "caribou coffee", "dutch bros", "the coffee bean", "krispy kreme", 
+    "cinnabon", "auntie anne's", "einstein bros", "panera bread", "panera",
+    "au bon pain", "corner bakery", "la madeleine", "paris baguette",
+    "85c bakery", "nothing bundt cakes", "crumbl cookies", "insomnia cookies",
+    
+    # Casual Dining
+    "applebee's", "applebees", "chili's", "chilis", "olive garden", "red lobster",
+    "outback steakhouse", "longhorn steakhouse", "texas roadhouse", "cracker barrel",
+    "ihop", "denny's", "dennys", "waffle house", "perkins", "bob evans",
+    "golden corral", "ryan's", "hometown buffet", "old country buffet",
+    "ruby tuesday", "tgi friday's", "tgi fridays", "buffalo wild wings", "bww",
+    "hooters", "twin peaks", "tilted kilt", "red robin", "johnny rockets",
+    "steak 'n shake", "steak n shake", "friendly's", "friendlys", "cici's pizza",
+    "pizza hut", "domino's", "dominos", "papa john's", "papa johns", "little caesars",
+    "jet's pizza", "marco's pizza", "hungry howie's", "round table pizza",
+    "california pizza kitchen", "cpk", "blaze pizza", "mod pizza", "pieology",
+    "chipotle", "qdoba", "moe's southwest grill", "moes", "baja fresh", "rubio's",
+    "panda express", "pf chang's", "pf changs", "benihana", "kona grill",
+    "maggiano's", "maggianos", "carrabba's", "carrabbas", "bonefish grill",
+    "flemings", "fleming's", "capital grille", "ruth's chris", "ruths chris",
+    "morton's", "mortons", "the palm", "smith & wollensky", "mastro's", "mastros",
+    "cheesecake factory", "seasons 52", "yard house", "bj's restaurant", "bjs",
+    "dave & buster's", "dave and busters", "main event", "topgolf",
+    "noodles & company", "noodles and company", "fazoli's", "fazolis",
+    "boston market", "el torito", "chevys fresh mex", "on the border",
+    "cheddar's scratch kitchen", "cheddars", "first watch", "snooze",
+    "another broken egg", "the original pancake house", "original pancake house",
+    
+    # Fast Casual
+    "subway", "jersey mike's", "jersey mikes", "jimmy john's", "jimmy johns",
+    "firehouse subs", "which wich", "potbelly", "mcalister's deli", "mcalisters",
+    "jason's deli", "jasons deli", "schlotzsky's", "schlotzskys", "quiznos",
+    "penn station", "charley's philly steaks", "charleys", "blimpie",
+    "tropical smoothie cafe", "tropical smoothie", "jamba juice", "jamba",
+    "smoothie king", "robeks", "planet smoothie", "juice it up",
+    "sweetgreen", "cava", "zoes kitchen", "honeygrow", "dig inn",
+    "just salad", "chopt", "saladworks", "newk's eatery", "newks",
+    "corner bakery cafe", "la salsa", "baja fresh", "waba grill",
+    "the habit burger", "habit burger", "smashburger", "fatburger", "steak escape",
+    "charley's grilled subs", "charleys grilled subs", "which wich",
+    
+    # Pizza
+    "pizza hut", "domino's", "dominos", "papa john's", "papa johns", 
+    "little caesars", "little caesar's", "papa murphy's", "papa murphys",
+    "jet's pizza", "jets pizza", "marco's pizza", "marcos pizza",
+    "hungry howie's", "hungry howies", "cicis", "cici's", "godfather's pizza",
+    "round table pizza", "mountain mike's", "mountain mikes", "sbarro",
+    "pizza inn", "peter piper pizza", "john's incredible pizza", "chuck e cheese",
+    
+    # Ice Cream & Desserts
+    "dairy queen", "dq", "baskin-robbins", "baskin robbins", "cold stone creamery",
+    "cold stone", "marble slab creamery", "häagen-dazs", "haagen dazs",
+    "ben & jerry's", "ben and jerrys", "carvel", "rita's italian ice", "ritas",
+    "culver's", "culvers", "andy's frozen custard", "andys", "freddy's",
+    "freddys", "braum's", "braums", "handel's", "handels", "graeter's", "graeters",
+    "jeni's", "jenis", "salt & straw", "van leeuwen", "insomnia cookies",
+    "crumbl cookies", "nothing bundt cakes", "great american cookies",
+    "mrs fields", "mrs. fields", "auntie anne's", "auntie annes", "cinnabon",
+    "wetzel's pretzels", "wetzels pretzels",
+    
+    # Retail - General
+    "walmart", "target", "costco", "sam's club", "sams club", "bj's wholesale",
+    "bjs wholesale", "amazon", "amazon fresh", "whole foods", "trader joe's",
+    "trader joes", "aldi", "lidl", "kroger", "safeway", "albertsons", "vons",
+    "publix", "wegmans", "h-e-b", "heb", "meijer", "giant", "stop & shop",
+    "stop and shop", "food lion", "harris teeter", "sprouts", "natural grocers",
+    "fresh market", "lucky", "raley's", "raleys", "winco", "grocery outlet",
+    "food 4 less", "food4less", "smart & final", "smart and final",
+    "dollar general", "dollar tree", "family dollar", "five below", "99 cents only",
+    "big lots", "ross", "ross dress for less", "tj maxx", "tjmaxx", "t.j. maxx",
+    "marshalls", "homegoods", "home goods", "burlington", "dd's discounts",
+    "nordstrom rack", "saks off 5th", "saks off fifth", "century 21",
+    
+    # Retail - Electronics
+    "best buy", "apple store", "apple", "microsoft store", "gamestop", 
+    "micro center", "fry's electronics", "frys", "b&h photo", "bh photo",
+    
+    # Retail - Home
+    "home depot", "lowe's", "lowes", "menards", "ace hardware", "true value",
+    "harbor freight", "northern tool", "tractor supply", "rural king",
+    "floor & decor", "floor and decor", "lumber liquidators", "ll flooring",
+    "bed bath & beyond", "bed bath and beyond", "williams-sonoma", "williams sonoma",
+    "pottery barn", "crate & barrel", "crate and barrel", "west elm",
+    "restoration hardware", "rh", "z gallerie", "pier 1", "pier one",
+    "world market", "at home", "homesense", "homegoods", "home goods",
+    "ikea", "rooms to go", "ashley furniture", "ashley homestore", "bob's discount",
+    "bobs discount", "raymour & flanigan", "value city furniture",
+    "american furniture warehouse", "nebraska furniture mart", "ethan allen",
+    "la-z-boy", "lazboy", "la z boy", "bassett", "havertys", "arhaus",
+    
+    # Retail - Clothing & Fashion
+    "gap", "old navy", "banana republic", "athleta", "h&m", "hm", "zara",
+    "forever 21", "forever21", "uniqlo", "primark", "shein", "fashion nova",
+    "urban outfitters", "anthropologie", "free people", "abercrombie & fitch",
+    "abercrombie and fitch", "hollister", "american eagle", "aerie", "aeropostale",
+    "buckle", "express", "guess", "lucky brand", "true religion",
+    "levi's", "levis", "wrangler", "lee jeans", "american apparel",
+    "victoria's secret", "victorias secret", "pink", "bath & body works",
+    "bath and body works", "the body shop", "lush", "sephora", "ulta",
+    "mac cosmetics", "origins", "kiehl's", "kiehls",
+    "nike", "adidas", "under armour", "puma", "reebok", "new balance",
+    "foot locker", "finish line", "champs sports", "dick's sporting goods",
+    "dicks sporting goods", "academy sports", "big 5", "hibbett sports",
+    "rei", "bass pro shops", "cabela's", "cabelas", "scheels", "sportsman's warehouse",
+    
+    # Retail - Specialty
+    "petsmart", "petco", "pet supplies plus", "hollywood feed",
+    "staples", "office depot", "office max", "officemax",
+    "michaels", "joann", "joann fabrics", "hobby lobby", "a.c. moore",
+    "barnes & noble", "barnes and noble", "books-a-million", "half price books",
+    "guitar center", "sam ash", "music & arts",
+    "party city", "spirit halloween", "halloween city",
+    "build-a-bear", "build a bear", "disney store", "american girl",
+    "lego store", "gamestop", "game stop",
+    "specs", "total wine", "bevmo", "abc fine wine", "binny's", "binnys",
+    "trader joe's", "trader joes", "beverage depot",
+    
+    # Pharmacies & Health
+    "cvs", "cvs pharmacy", "walgreens", "rite aid", "duane reade",
+    "kinney drugs", "bartell drugs", "harmons", "health mart",
+    "gnc", "vitamin shoppe", "the vitamin shoppe",
+    
+    # Banks & Financial
+    "bank of america", "chase", "jpmorgan chase", "wells fargo", "citibank", "citi",
+    "us bank", "u.s. bank", "pnc bank", "pnc", "truist", "td bank", "td",
+    "fifth third bank", "fifth third", "regions bank", "regions",
+    "huntington bank", "huntington", "key bank", "keybank", "m&t bank",
+    "citizens bank", "citizens", "santander", "bbva", "capital one",
+    "discover", "american express", "amex", "ally bank", "synchrony",
+    "navy federal", "state farm", "allstate", "geico", "progressive",
+    "liberty mutual", "farmers insurance", "nationwide", "usaa",
+    "h&r block", "hr block", "jackson hewitt", "liberty tax",
+    "edward jones", "charles schwab", "schwab", "fidelity", "vanguard",
+    "ameriprise", "raymond james", "morgan stanley", "merrill lynch", "ubs",
+    "western union", "moneygram", "ace cash express", "check into cash",
+    "check 'n go", "advance america", "speedy cash", "cash store",
+    
+    # Hotels & Lodging
+    "marriott", "hilton", "hyatt", "ihg", "wyndham", "choice hotels",
+    "best western", "motel 6", "super 8", "days inn", "ramada", "la quinta",
+    "holiday inn", "holiday inn express", "crowne plaza", "intercontinental",
+    "sheraton", "westin", "w hotels", "st. regis", "ritz-carlton", "ritz carlton",
+    "jw marriott", "renaissance", "courtyard", "residence inn", "springhill suites",
+    "fairfield inn", "towneplace suites", "aloft", "element",
+    "hampton inn", "hampton", "doubletree", "embassy suites", "homewood suites",
+    "home2 suites", "tru by hilton", "tapestry collection", "curio collection",
+    "hyatt regency", "hyatt place", "hyatt house", "andaz", "grand hyatt",
+    "park hyatt", "thompson hotels", "unbound collection",
+    "radisson", "country inn & suites", "country inn and suites",
+    "red roof inn", "red roof", "econo lodge", "rodeway inn", "quality inn",
+    "comfort inn", "comfort suites", "sleep inn", "clarion", "cambria",
+    "extended stay america", "extended stay", "studio 6", "woodspring suites",
+    "candlewood suites", "staybridge suites", "even hotels",
+    "four seasons", "waldorf astoria", "conrad", "lxr hotels",
+    "kimpton", "loews", "omni", "fairmont", "sofitel", "novotel", "ibis",
+    "accor", "mgm", "caesars", "hard rock hotel", "virgin hotels",
+    
+    # Auto - Repair & Service
+    "jiffy lube", "valvoline", "valvoline instant", "pennzoil", "take 5",
+    "firestone", "goodyear", "discount tire", "americas tire", "america's tire",
+    "big o tires", "les schwab", "tire kingdom", "ntb", "national tire",
+    "belle tire", "sullivan tire", "town fair tire", "mavis",
+    "midas", "meineke", "pep boys", "pepboys", "monro", "monroe",
+    "maaco", "service king", "caliber collision", "gerber collision",
+    "carstar", "abra auto body", "fix auto",
+    "aaa", "triple a", "safelite", "speedy glass",
+    "car-x", "carx", "brake check", "brake masters", "brakes plus",
+    "christian brothers", "grease monkey", "express oil change",
+    "napa auto care", "napa", "autozone", "advance auto parts",
+    "o'reilly auto", "oreilly auto", "o'reilly", "oreilly",
+    "carquest", "genuine parts", "repairpal",
+    
+    # Auto - Dealers & Rental
+    "carmax", "carvana", "vroom", "autonation", "penske", "hendrick",
+    "lithia", "group 1", "sonic automotive", "asbury automotive",
+    "enterprise", "hertz", "avis", "budget", "national", "alamo",
+    "dollar", "thrifty", "sixt", "fox rent a car", "payless",
+    "zipcar", "turo",
+    
+    # Auto - Gas Stations
+    "shell", "chevron", "exxon", "mobil", "exxonmobil", "bp", "marathon",
+    "sunoco", "76", "conoco", "phillips 66", "citgo", "gulf", "valero",
+    "murphy usa", "murphy express", "racetrac", "quiktrip", "qt",
+    "wawa", "sheetz", "casey's", "kum & go", "kum and go", "pilot",
+    "love's", "loves", "flying j", "ta", "petro", "speedway",
+    "circle k", "7-eleven", "7 eleven", "am pm", "ampm",
+    "getgo", "kwik trip", "kwik star", "holiday", "maverik", "maverick",
+    "thorntons", "mapco", "spinx", "stripes", "allsup's", "allsups",
+    
+    # Gyms & Fitness
+    "planet fitness", "anytime fitness", "24 hour fitness", "24 fitness",
+    "la fitness", "lifetime fitness", "life time", "equinox", "crunch fitness",
+    "crunch", "gold's gym", "golds gym", "world gym", "snap fitness",
+    "orangetheory", "orange theory", "f45", "crossfit", "9round",
+    "title boxing", "kickboxing", "burn boot camp", "barry's bootcamp", "barrys",
+    "soulcycle", "cyclebar", "flywheel", "peloton", "row house", "club pilates",
+    "pure barre", "barre3", "corepower yoga", "yoga works", "bikram",
+    "hotworx", "stretch zone", "stretchlab", "massage envy", "hand & stone",
+    "hand and stone", "elements massage", "european wax center", "wax center",
+    
+    # Beauty & Personal Care
+    "great clips", "supercuts", "fantastic sams", "cost cutters",
+    "sport clips", "sports clips", "first choice haircutters",
+    "mastercuts", "smartstyle", "regis", "ulta salon", "jcpenney salon",
+    "visible changes", "floyd's 99", "floyds", "roosters", "the barbershop",
+    "18|8", "18 8", "v's barbershop", "bishops",
+    "drybar", "blo blow dry bar", "madison reed",
+    "european wax center", "waxing the city", "uni k wax",
+    "sola salon", "phenix salon", "salon lofts",
+    "fantastic sams", "hair cuttery", "holiday hair",
+    
+    # Urgent Care & Medical
+    "concentra", "medexpress", "patient first", "citymd", "md now",
+    "nextcare", "carespot", "fastmed", "american family care", "afc urgent care",
+    "zoomcare", "dispatchhealth", "cvs minuteclinic", "minuteclinic",
+    "walgreens healthcare clinic", "walmart health", "target clinic",
+    "the little clinic", "cvs health hub", "carbon health",
+    "one medical", "crossover health", "marathon health",
+    "labcorp", "quest diagnostics", "quest", "any lab test now",
+    "lenscrafters", "pearle vision", "visionworks", "america's best",
+    "americas best", "eyeglass world", "my eyelab", "target optical",
+    "costco optical", "walmart vision center", "sam's club optical",
+    "aspen dental", "heartland dental", "pacific dental", "affordable dentures",
+    "western dental", "gentle dental", "comfort dental", "monarch dental",
+    "kool smiles", "small smiles", "dentaquest", "smile brands",
+    "hearing aid express", "beltone", "miracle-ear", "miracle ear",
+    "audigy", "starkey", "phonak", "connect hearing",
+    
+    # Shipping & Postal
+    "usps", "ups", "ups store", "fedex", "fedex office", "dhl",
+    "pak mail", "postnet", "postal connections", "goin postal",
+    "the ups store", "mailboxes etc", "mail boxes etc",
+    
+    # Storage & Moving
+    "public storage", "extra space storage", "cubesmart", "life storage",
+    "uncle bob's", "uncle bobs", "storagemart", "simply self storage",
+    "uhaul", "u-haul", "penske", "budget truck", "ryder",
+    "pods", "1-800-pack-rat", "pack rat", "go mini's", "go minis",
+    "united van lines", "mayflower", "allied", "north american van lines",
+    "two men and a truck", "college hunks", "bellhops",
+    
+    # Home Services (Franchises)
+    "servpro", "servicemaster", "chem-dry", "chemdry", "stanley steemer",
+    "molly maid", "merry maids", "the maids", "maids", "maid brigade",
+    "two maids & a mop", "two maids", "you've got maids",
+    "mr. handyman", "mr handyman", "handyman connection", "ace handyman",
+    "mr. electric", "mr electric", "mister sparky", "mr. sparky",
+    "benjamin franklin plumbing", "roto-rooter", "roto rooter", "mr. rooter",
+    "mr rooter", "rescue rooter", "horizon services",
+    "one hour heating", "one hour air", "aire serv", "heating and air",
+    "carrier", "trane", "lennox", "rheem", "goodman",
+    "orkin", "terminix", "rentokil", "truly nolen", "aptive",
+    "mosquito joe", "mosquito squad", "mosquito authority",
+    "trugreen", "scotts lawn service", "weed man", "lawn doctor",
+    "u.s. lawns", "us lawns", "brightview", "yellowstone landscape",
+    "davey tree", "bartlett tree", "savatree", "monster tree",
+    "certa propainters", "certapro", "five star painting", "wow 1 day",
+    "college pro painters", "fresh coat painters",
+    "bath fitter", "rebath", "bath planet", "safe step",
+    "window world", "renewal by andersen", "pella", "champion windows",
+    "budget blinds", "3 day blinds", "blinds to go",
+    "mr. appliance", "mr appliance", "sears home services",
+    "1-800-got-junk", "got junk", "junk king", "college hunks hauling junk",
+    "mosquito joe", "lawn love", "taskrabbit",
+    
+    # Childcare & Education
+    "kindercare", "kinder care", "bright horizons", "primrose schools",
+    "goddard school", "the learning experience", "the goddard school",
+    "childtime", "tutor time", "children's lighthouse", "childrens lighthouse",
+    "la petite academy", "cadence education", "lightbridge academy",
+    "kids 'r' kids", "kids r kids", "the malvern school",
+    "kumon", "mathnasium", "sylvan learning", "huntington learning",
+    "c2 education", "kaplan", "princeton review", "score educational",
+    "tutoring club", "club z", "varsity tutors",
+    "gymboree", "the little gym", "little gym", "my gym",
+    "kiddie academy", "goddard school", "montessori", "chesterbrook academy",
+    
+    # Printing & Signs
+    "fedex office", "staples", "office depot", "ups store",
+    "minuteman press", "sir speedy", "allegra", "insty-prints",
+    "alphagraphics", "postnet", "fastsigns", "signarama", "signs now",
+    "sign-a-rama", "image360", "speedpro", "big frog custom t-shirts",
+    
+    # Cleaning & Restoration
+    "servpro", "servicemaster", "belfor", "rainbow international",
+    "puroclean", "restoration 1", "advanta clean", "blusky restoration",
+    "steamatic", "coit", "stanley steemer", "zerorez",
+    "oxi fresh", "heaven's best", "chem-dry", "chemdry",
+    
+    # Real Estate (Franchises)
+    "re/max", "remax", "coldwell banker", "century 21", "keller williams",
+    "berkshire hathaway", "sotheby's", "sothebys", "compass", "exp realty",
+    "weichert", "better homes and gardens", "era real estate", "exit realty",
+    "homesmart", "real living", "realty one", "realty executives",
+    
+    # Senior Care
+    "home instead", "comfort keepers", "visiting angels", "brightstar care",
+    "right at home", "synergy homecare", "homewatch caregivers", "caring",
+    "senior helpers", "amada senior care", "firstlight home care",
+    "assisting hands", "always best care", "griswold home care",
+    "interim healthcare", "bayada", "amedisys", "lhc group", "kindred",
+    "brookdale", "sunrise senior living", "atria", "five star senior living",
+    
+    # Staffing & HR
+    "robert half", "kelly services", "manpower", "adecco", "randstad",
+    "express employment", "staffmark", "insight global", "aerotek", "kforce",
+    "trueblue", "on assignment", "spherion", "pridestaff", "ultimate staffing",
+    
+    # Telecommunications
+    "at&t", "att", "verizon", "t-mobile", "tmobile", "sprint", "metro pcs",
+    "metropcs", "cricket", "boost mobile", "straight talk", "simple mobile",
+    "us cellular", "consumer cellular", "visible", "mint mobile",
+    "xfinity", "comcast", "spectrum", "charter", "cox", "frontier",
+    "centurylink", "windstream", "mediacom", "altice", "optimum",
+    
+    # Insurance (Agencies)
+    "state farm", "allstate", "farmers", "american family", "nationwide",
+    "shelter insurance", "erie insurance", "auto-owners", "country financial",
+    "goosehead", "brightway", "insurance king",
+    
+    # Tax & Accounting
+    "h&r block", "hr block", "jackson hewitt", "liberty tax",
+    "tax act", "turbotax", "block advisors",
+    
+    # Legal (Franchises)
+    "legalzoom", "rocket lawyer", "lawdepot",
+    
+    # Entertainment
+    "amc theatres", "amc", "regal", "cinemark", "marcus theatres",
+    "cineplex", "landmark theatres", "alamo drafthouse",
+    "dave & buster's", "dave and busters", "main event", "round1",
+    "chuck e cheese", "chuck e. cheese", "peter piper pizza",
+    "sky zone", "urban air", "altitude trampoline", "jumpstreet",
+    "rockin jump", "launch trampoline", "flight fit n fun",
+    "escape room", "the escape game", "escape the room",
+    "topgolf", "drive shack", "big shots golf", "puttshack",
+    "k1 speed", "andretti", "pole position", "autobahn indoor",
+    "monster mini golf", "glowgolf", "puttery",
+    "ifly", "indoor skydiving",
+    
+    # Travel & Transportation
+    "expedia", "priceline", "booking.com", "hotels.com", "trivago",
+    "aaa", "triple a", "liberty travel", "cruises only",
+    "greyhound", "megabus", "flixbus", "amtrak",
+    "uber", "lyft", "via",
+    
+    # Pet Services
+    "petsmart", "petco", "pet supplies plus", "pet supermarket",
+    "camp bow wow", "dogtopia", "dogdrop", "wag",
+    "rover", "care.com pets", "fetch pet care",
+    "petland", "puppy plus", "citipups",
+    "banfield", "vetco", "vca", "bluepearl",
+    
+    # Wine & Spirits Stores
+    "total wine", "binny's", "binnys", "bevmo", "abc fine wine", "specs",
+    "twin liquors", "goody goody", "lee's discount liquor", "lees",
+    "liquor barn", "frugal macdoogal",
+]
+
 GOOGLE_PLACE_TYPES = [
     "bus stop",
     "doctor",

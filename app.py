@@ -3,9 +3,9 @@ import pandas as pd
 import datetime
 import os
 from places_client import search_places, get_place_details
-from filters import should_keep_business, check_phone_required
+from filters import should_keep_business, check_phone_required, is_chain_or_franchise
 from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers
-from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS
+from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS, CHAIN_FRANCHISES
 from email_extractor import extract_email_from_website
 from facebook_search import search_facebook_pages
 from free_search import FREE_SOURCES, search_all_free_sources, get_source_options
@@ -290,6 +290,12 @@ with st.sidebar:
     )
     filter_logic_value = "AND" if "AND" in filter_logic else "OR"
     
+    exclude_chains = st.checkbox(
+        "🏪 Exclude Chains & Franchises",
+        value=get_session_val("exclude_chains", False),
+        help="Filter out known chain businesses and franchises (500+ brands like McDonald's, Starbucks, Walmart, etc.)"
+    )
+    
     # Save current filters to session state for persistence
     st.session_state["filter_use_custom"] = use_custom_categories
     if use_custom_categories:
@@ -307,6 +313,7 @@ with st.sidebar:
     st.session_state["filter_min_photos"] = min_photos
     st.session_state["filter_max_photos"] = max_photos
     st.session_state["filter_filter_logic"] = filter_logic_value
+    st.session_state["filter_exclude_chains"] = exclude_chains
     st.session_state["filter_search_mode"] = search_mode
     st.session_state["filter_free_sources"] = selected_free_sources
     
@@ -432,6 +439,10 @@ if start_scraping:
                                 continue
                             
                             if not should_keep_business(website, website_filter_value):
+                                businesses_filtered += 1
+                                continue
+                            
+                            if exclude_chains and is_chain_or_franchise(name, CHAIN_FRANCHISES):
                                 businesses_filtered += 1
                                 continue
                             
@@ -576,6 +587,10 @@ if start_scraping:
                         continue
                     
                     if not should_keep_business(website, website_filter_value):
+                        businesses_filtered += 1
+                        continue
+                    
+                    if exclude_chains and is_chain_or_franchise(name, CHAIN_FRANCHISES):
                         businesses_filtered += 1
                         continue
                     
