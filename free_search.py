@@ -58,69 +58,77 @@ def format_location(location: str) -> tuple:
 
 
 @retry(attempts=3, delay=2)
-def search_yellowpages(business_type: str, location: str, num_results: int = 20) -> list:
-    """Search Yellow Pages directly."""
+def search_yellowpages(business_type: str, location: str, num_results: int = 100) -> list:
+    """Search Yellow Pages directly with pagination."""
     city, state = format_location(location)
     
-    search_url = f"https://www.yellowpages.com/search?search_terms={quote_plus(business_type)}&geo_location_terms={quote_plus(f'{city}, {state}')}"
+    all_results = []
+    page = 1
+    max_pages = 5
     
-    time.sleep(random.uniform(1.0, 2.0))
-    
-    try:
-        response = requests.get(search_url, headers=get_random_headers(), timeout=15)
+    while len(all_results) < num_results and page <= max_pages:
+        search_url = f"https://www.yellowpages.com/search?search_terms={quote_plus(business_type)}&geo_location_terms={quote_plus(f'{city}, {state}')}&page={page}"
         
-        if response.status_code != 200:
-            print(f"Yellow Pages returned status {response.status_code}")
-            return []
+        time.sleep(random.uniform(1.5, 3.0))
         
-        soup = BeautifulSoup(response.text, 'html.parser')
-        results = []
-        
-        business_cards = soup.find_all('div', class_='result')
-        
-        for card in business_cards[:num_results]:
-            try:
-                name_elem = card.find('a', class_='business-name')
-                name = name_elem.get_text(strip=True) if name_elem else ''
-                
-                if not name:
+        try:
+            response = requests.get(search_url, headers=get_random_headers(), timeout=15)
+            
+            if response.status_code != 200:
+                print(f"Yellow Pages returned status {response.status_code} on page {page}")
+                break
+            
+            soup = BeautifulSoup(response.text, 'html.parser')
+            business_cards = soup.find_all('div', class_='result')
+            
+            if not business_cards:
+                break
+            
+            for card in business_cards:
+                try:
+                    name_elem = card.find('a', class_='business-name')
+                    name = name_elem.get_text(strip=True) if name_elem else ''
+                    
+                    if not name:
+                        continue
+                    
+                    phone_elem = card.find('div', class_='phone') or card.find('div', class_='phones')
+                    phone = phone_elem.get_text(strip=True) if phone_elem else ''
+                    
+                    address_elem = card.find('div', class_='street-address')
+                    locality_elem = card.find('div', class_='locality')
+                    address_parts = []
+                    if address_elem:
+                        address_parts.append(address_elem.get_text(strip=True))
+                    if locality_elem:
+                        address_parts.append(locality_elem.get_text(strip=True))
+                    address = ', '.join(address_parts)
+                    
+                    website_elem = card.find('a', class_='track-visit-website')
+                    website = website_elem.get('href', '') if website_elem else ''
+                    
+                    link = name_elem.get('href', '') if name_elem else ''
+                    source_url = f"https://www.yellowpages.com{link}" if link.startswith('/') else link
+                    
+                    all_results.append({
+                        'name': name,
+                        'phone': phone,
+                        'email': '',
+                        'address': address,
+                        'website': website,
+                        'source_url': source_url,
+                        'source': 'Yellow Pages'
+                    })
+                except Exception as e:
                     continue
-                
-                phone_elem = card.find('div', class_='phone') or card.find('div', class_='phones')
-                phone = phone_elem.get_text(strip=True) if phone_elem else ''
-                
-                address_elem = card.find('div', class_='street-address')
-                locality_elem = card.find('div', class_='locality')
-                address_parts = []
-                if address_elem:
-                    address_parts.append(address_elem.get_text(strip=True))
-                if locality_elem:
-                    address_parts.append(locality_elem.get_text(strip=True))
-                address = ', '.join(address_parts)
-                
-                website_elem = card.find('a', class_='track-visit-website')
-                website = website_elem.get('href', '') if website_elem else ''
-                
-                link = name_elem.get('href', '') if name_elem else ''
-                source_url = f"https://www.yellowpages.com{link}" if link.startswith('/') else link
-                
-                results.append({
-                    'name': name,
-                    'phone': phone,
-                    'email': '',
-                    'address': address,
-                    'website': website,
-                    'source_url': source_url,
-                    'source': 'Yellow Pages'
-                })
-            except Exception as e:
-                continue
-        
-        return results
-        
-    except Exception as e:
-        print(f"Yellow Pages search error: {e}")
-        return []
+            
+            page += 1
+            
+        except Exception as e:
+            print(f"Yellow Pages search error on page {page}: {e}")
+            break
+    
+    return all_results[:num_results]
 
 
 @retry(attempts=3, delay=2)

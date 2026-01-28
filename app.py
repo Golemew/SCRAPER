@@ -594,6 +594,16 @@ if start_scraping:
                         businesses_filtered += 1
                         continue
                     
+                    facebook_url = ''
+                    if extract_emails and website:
+                        free_status.markdown(f"📧 Extracting email from {website[:50]}...")
+                        extracted_email, fb_url = extract_email_from_website(website)
+                        if extracted_email:
+                            email = extracted_email
+                            emails_found += 1
+                        if fb_url:
+                            facebook_url = fb_url
+                    
                     source_name = fr.get('source', 'Free Mode')
                     category_with_source = fr.get('business_type', '') + f" (via {source_name})"
                     row_data = {
@@ -601,7 +611,7 @@ if start_scraping:
                         "Phone": phone,
                         "Website": website,
                         "Email": email,
-                        "Facebook URL": fr.get('source_url', '') if 'facebook' in source_name.lower() else '',
+                        "Facebook URL": facebook_url or (fr.get('source_url', '') if 'facebook' in source_name.lower() else ''),
                         "Category": category_with_source,
                         "Address": fr.get('address', '') or fr.get('location', ''),
                         "Google Maps URL": "",
