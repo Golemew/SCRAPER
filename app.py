@@ -232,6 +232,12 @@ with st.sidebar:
         help="Search Google for Facebook pages matching your business types and locations"
     )
     
+    enrich_google_maps = st.checkbox(
+        "🗺️ Look Up Google Maps URLs (Free Mode)",
+        value=get_session_val("enrich_maps", False),
+        help="For Free Mode results, search for each business on Google Maps to add their Maps URL. Adds ~1 sec per business."
+    )
+    
     st.markdown("---")
     st.markdown("### 🌐 Proxy Settings (Optional)")
     
@@ -321,6 +327,7 @@ with st.sidebar:
     st.session_state["filter_target"] = target_count
     st.session_state["filter_extract_emails"] = extract_emails
     st.session_state["filter_search_fb"] = search_facebook
+    st.session_state["filter_enrich_maps"] = enrich_google_maps
     st.session_state["filter_require_phone"] = require_phone
     st.session_state["filter_web_filter"] = website_filter_value
     st.session_state["filter_min_reviews"] = min_reviews
@@ -583,7 +590,8 @@ if start_scraping:
                     extract_details=True,
                     progress_callback=update_free_progress,
                     status_callback=update_free_status,
-                    proxy_text=proxy_text
+                    proxy_text=proxy_text,
+                    enrich_google_maps=enrich_google_maps
                 )
                 
                 free_batch = []
@@ -622,6 +630,7 @@ if start_scraping:
                     
                     source_name = fr.get('source', 'Free Mode')
                     category_with_source = fr.get('business_type', '') + f" (via {source_name})"
+                    google_maps_url = fr.get('google_maps_url', '')
                     row_data = {
                         "Name": name,
                         "Phone": phone,
@@ -630,7 +639,7 @@ if start_scraping:
                         "Facebook URL": facebook_url or (fr.get('source_url', '') if 'facebook' in source_name.lower() else ''),
                         "Category": category_with_source,
                         "Address": fr.get('address', '') or fr.get('location', ''),
-                        "Google Maps URL": "",
+                        "Google Maps URL": google_maps_url,
                         "Rating": "",
                         "Reviews": "",
                         "Photos": "",

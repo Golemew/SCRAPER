@@ -436,6 +436,93 @@ def search_duckduckgo_web(business_type: str, location: str, num_results: int = 
         return []
 
 
+def create_google_maps_search_url(business_name: str, location: str) -> str:
+    """Create a Google Maps search URL for a business (no API required)."""
+    if not business_name:
+        return ''
+    
+    query = f"{business_name}"
+    if location:
+        query = f"{business_name} {location}"
+    
+    return f"https://www.google.com/maps/search/{quote_plus(query)}"
+
+
+def lookup_google_maps_url(business_name: str, location: str, try_search: bool = False) -> str:
+    """Get a Google Maps URL for a business.
+    
+    By default, generates a search URL that will show the business.
+    If try_search=True, attempts to scrape an actual place URL (slower, may not work).
+    """
+    if not business_name:
+        return ''
+    
+    if not try_search:
+        return create_google_maps_search_url(business_name, location)
+    
+    query = f'{business_name} {location} google maps'
+    search_url = f"https://html.duckduckgo.com/html/?q={quote_plus(query)}"
+    
+    time.sleep(random.uniform(0.5, 1.5))
+    
+    try:
+        response = make_request(search_url, timeout=15)
+        
+        if response.status_code not in [200, 202]:
+            return create_google_maps_search_url(business_name, location)
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        
+        for link in soup.find_all('a'):
+            try:
+                href = link.get('href', '')
+                
+                if 'uddg=' in href:
+                    import urllib.parse
+                    parsed = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
+                    if 'uddg' in parsed:
+                        href = unquote(parsed['uddg'][0])
+                
+                if 'google.com/maps' in href or 'maps.google.com' in href:
+                    if '/place/' in href or 'cid=' in href:
+                        return href
+                    
+            except Exception:
+                continue
+        
+        return create_google_maps_search_url(business_name, location)
+        
+    except Exception as e:
+        return create_google_maps_search_url(business_name, location)
+
+
+def enrich_with_google_maps(results: list, progress_callback=None) -> list:
+    """Add Google Maps URLs to a list of business results."""
+    total = len(results)
+    enriched = 0
+    
+    for idx, result in enumerate(results):
+        if progress_callback and idx % 5 == 0:
+            progress_callback(f"Looking up Google Maps ({idx+1}/{total})...")
+        
+        if result.get('google_maps_url'):
+            continue
+        
+        name = result.get('name', '')
+        location = result.get('location', '') or result.get('address', '')
+        
+        if name:
+            maps_url = lookup_google_maps_url(name, location)
+            if maps_url:
+                result['google_maps_url'] = maps_url
+                enriched += 1
+    
+    if progress_callback:
+        progress_callback(f"Found Google Maps URLs for {enriched}/{total} businesses")
+    
+    return results
+
+
 def extract_business_name_from_title(title: str, source_name: str) -> str:
     """Extract business name from search result title."""
     separators = [' - ', ' | ', ' :: ', ' — ', ' – ']
@@ -596,7 +683,8 @@ def search_all_free_sources(
     extract_details: bool = False,
     progress_callback = None,
     status_callback = None,
-    proxy_text: str = None
+    proxy_text: str = None,
+    enrich_google_maps: bool = False
 ) -> list:
     """Search all enabled free sources for businesses.
     
@@ -639,5 +727,11 @@ def search_all_free_sources(
             break
     
     unique_results = deduplicate_results(all_results)
+    final_results = unique_results[:target_count]
     
-    return unique_results[:target_count]
+    if enrich_google_maps and final_results:
+        if progress_callback:
+            progress_callback("Enriching results with Google Maps URLs...")
+        final_results = enrich_with_google_maps(final_results, progress_callback)
+    
+    return final_results
