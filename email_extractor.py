@@ -90,8 +90,48 @@ def find_facebook_links(text: str, base_url: str) -> set:
     return fb_links
 
 
+def parse_proxy_string(proxy_string: str) -> dict:
+    """Parse proxy string in format IP:PORT:USERNAME:PASSWORD"""
+    if not proxy_string or not proxy_string.strip():
+        return None
+    
+    parts = proxy_string.strip().split(':')
+    if len(parts) >= 4:
+        ip = parts[0]
+        port = parts[1]
+        username = parts[2]
+        password = ':'.join(parts[3:])  # Password might contain colons
+        proxy_url = f"http://{username}:{password}@{ip}:{port}"
+        return {
+            'http': proxy_url,
+            'https': proxy_url
+        }
+    elif len(parts) == 2:
+        ip, port = parts
+        proxy_url = f"http://{ip}:{port}"
+        return {
+            'http': proxy_url,
+            'https': proxy_url
+        }
+    return None
+
+
+# Global proxy setting
+_current_proxy = None
+
+def set_proxy(proxy_string: str):
+    """Set the proxy to use for all requests."""
+    global _current_proxy
+    _current_proxy = parse_proxy_string(proxy_string)
+
+def get_proxy():
+    """Get the current proxy setting."""
+    global _current_proxy
+    return _current_proxy
+
+
 @retry(attempts=2, delay=1)
-def fetch_page_content(url: str, timeout: int = 8) -> str:
+def fetch_page_content(url: str, timeout: int = 8, proxy: dict = None) -> str:
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
@@ -105,12 +145,16 @@ def fetch_page_content(url: str, timeout: int = 8) -> str:
         'Cache-Control': 'max-age=0',
     }
     
-    # Skip Facebook - they block all server requests
-    if 'facebook.com' in url.lower():
+    # Use global proxy if not specified
+    if proxy is None:
+        proxy = get_proxy()
+    
+    # Skip Facebook only if no proxy (they block server IPs but proxy might work)
+    if 'facebook.com' in url.lower() and proxy is None:
         return ""
     
     try:
-        response = requests.get(url, headers=headers, timeout=timeout, allow_redirects=True)
+        response = requests.get(url, headers=headers, timeout=timeout, allow_redirects=True, proxies=proxy)
         response.raise_for_status()
         return response.text
     except Exception as e:
@@ -120,7 +164,7 @@ def fetch_page_content(url: str, timeout: int = 8) -> str:
         return ""
 
 
-def extract_email_from_website(website_url: str) -> tuple[str, str]:
+def extract_email_from_website(website_url: str, proxy_string: str = None) -> tuple[str, str]:
     if not website_url:
         return "", ""
     
@@ -130,10 +174,16 @@ def extract_email_from_website(website_url: str) -> tuple[str, str]:
     if not website_url.startswith(('http://', 'https://')):
         website_url = 'https://' + website_url
     
+    # Set proxy if provided
+    if proxy_string:
+        set_proxy(proxy_string)
+    
+    proxy = get_proxy()
+    
     all_emails = set()
     fb_links = set()
     
-    main_content = fetch_page_content(website_url)
+    main_content = fetch_page_content(website_url, proxy=proxy)
     if main_content:
         all_emails.update(extract_emails_from_text(main_content))
         fb_links.update(find_facebook_links(main_content, website_url))
@@ -144,7 +194,7 @@ def extract_email_from_website(website_url: str) -> tuple[str, str]:
         
         for path in COMMON_CONTACT_PATHS:
             contact_url = urljoin(base_url, path)
-            content = fetch_page_content(contact_url)
+            content = fetch_page_content(contact_url, proxy=proxy)
             if content:
                 all_emails.update(extract_emails_from_text(content))
                 fb_links.update(find_facebook_links(content, contact_url))
@@ -153,11 +203,10 @@ def extract_email_from_website(website_url: str) -> tuple[str, str]:
                 break
     
     # If still no email, try checking the facebook page's about section if we found one
-    # Note: Scraping FB directly is hard due to blocks, but we can look for mailto links in the text
     best_fb = sorted(fb_links)[0] if fb_links else ""
     if not all_emails and best_fb:
-        # We try to fetch the FB page content - sometimes public pages show info in the source
-        fb_content = fetch_page_content(best_fb)
+        # Try to fetch the FB page content with proxy (might work if proxy is set)
+        fb_content = fetch_page_content(best_fb, proxy=proxy)
         if fb_content:
             all_emails.update(extract_emails_from_text(fb_content))
 
