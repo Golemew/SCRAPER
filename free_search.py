@@ -6,6 +6,8 @@ from bs4 import BeautifulSoup
 from urllib.parse import quote_plus, unquote
 from utils import retry
 
+rate_limit_backoff = {'multiplier': 1.0, 'last_429': 0}
+
 USER_AGENTS = [
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -158,19 +160,23 @@ def get_enabled_sources():
     return {k: v for k, v in FREE_SOURCES.items() if v.get("enabled", True)}
 
 
-@retry(attempts=3, delay=2)
+@retry(attempts=3, delay=5)
 def search_google_site(query: str, site: str, num_results: int = 10) -> list:
+    global rate_limit_backoff
     full_query = f'{query} site:{site}'
     search_url = f"https://www.google.com/search?q={quote_plus(full_query)}&num={num_results}"
     
-    time.sleep(random.uniform(1.5, 3.0))
+    base_delay = random.uniform(4.0, 8.0) * rate_limit_backoff['multiplier']
+    time.sleep(base_delay)
     
     try:
         response = requests.get(search_url, headers=get_random_headers(), timeout=15)
         
         if response.status_code == 429:
-            print(f"Rate limited on {site}, waiting 10 seconds...")
-            time.sleep(10)
+            rate_limit_backoff['multiplier'] = min(rate_limit_backoff['multiplier'] * 1.5, 5.0)
+            wait_time = random.uniform(30, 60) * rate_limit_backoff['multiplier']
+            print(f"Rate limited on {site}, waiting {int(wait_time)} seconds (backoff: {rate_limit_backoff['multiplier']:.1f}x)...")
+            time.sleep(wait_time)
             return []
         
         response.raise_for_status()
@@ -202,6 +208,9 @@ def search_google_site(query: str, site: str, num_results: int = 10) -> list:
                     seen_urls.add(clean_url)
                     results.append(clean_url)
         
+        if results:
+            rate_limit_backoff['multiplier'] = max(1.0, rate_limit_backoff['multiplier'] * 0.9)
+        
         return results[:num_results]
         
     except Exception as e:
@@ -209,19 +218,23 @@ def search_google_site(query: str, site: str, num_results: int = 10) -> list:
         return []
 
 
-@retry(attempts=3, delay=2)
+@retry(attempts=3, delay=5)
 def search_google_general(query: str, num_results: int = 10) -> list:
     """Search Google without site restriction to find business websites."""
+    global rate_limit_backoff
     search_url = f"https://www.google.com/search?q={quote_plus(query)}&num={num_results}"
     
-    time.sleep(random.uniform(1.5, 3.0))
+    base_delay = random.uniform(4.0, 8.0) * rate_limit_backoff['multiplier']
+    time.sleep(base_delay)
     
     try:
         response = requests.get(search_url, headers=get_random_headers(), timeout=15)
         
         if response.status_code == 429:
-            print(f"Rate limited on general search, waiting 10 seconds...")
-            time.sleep(10)
+            rate_limit_backoff['multiplier'] = min(rate_limit_backoff['multiplier'] * 1.5, 5.0)
+            wait_time = random.uniform(30, 60) * rate_limit_backoff['multiplier']
+            print(f"Rate limited on general search, waiting {int(wait_time)} seconds (backoff: {rate_limit_backoff['multiplier']:.1f}x)...")
+            time.sleep(wait_time)
             return []
         
         response.raise_for_status()
@@ -273,6 +286,9 @@ def search_google_general(query: str, num_results: int = 10) -> list:
                     'url': clean_url,
                     'domain': domain
                 })
+        
+        if results:
+            rate_limit_backoff['multiplier'] = max(1.0, rate_limit_backoff['multiplier'] * 0.9)
         
         return results[:num_results]
         
@@ -443,7 +459,8 @@ def search_free_sources(business_type: str, location: str,
                 details['location'] = location
                 all_results.append(details)
         
-        time.sleep(random.uniform(2.0, 4.0))
+        source_delay = random.uniform(5.0, 10.0) * rate_limit_backoff['multiplier']
+        time.sleep(source_delay)
     
     return all_results
 
