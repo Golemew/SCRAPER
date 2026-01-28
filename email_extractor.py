@@ -90,20 +90,33 @@ def find_facebook_links(text: str, base_url: str) -> set:
     return fb_links
 
 
-@retry(attempts=1, delay=0.5)
-def fetch_page_content(url: str, timeout: int = 5) -> str:
+@retry(attempts=2, delay=1)
+def fetch_page_content(url: str, timeout: int = 8) -> str:
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.5',
+        'Accept-Encoding': 'gzip, deflate, br',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+        'Sec-Fetch-Dest': 'document',
+        'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Site': 'none',
+        'Cache-Control': 'max-age=0',
     }
+    
+    # Skip Facebook - they block all server requests
+    if 'facebook.com' in url.lower():
+        return ""
     
     try:
         response = requests.get(url, headers=headers, timeout=timeout, allow_redirects=True)
         response.raise_for_status()
         return response.text
     except Exception as e:
-        print(f"Failed to fetch {url}: {e}")
+        # Don't print errors for common blocks
+        if '403' not in str(e) and '400' not in str(e):
+            print(f"Failed to fetch {url}: {e}")
         return ""
 
 
