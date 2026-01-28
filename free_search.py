@@ -6,8 +6,6 @@ from bs4 import BeautifulSoup
 from urllib.parse import quote_plus, unquote
 from utils import retry
 
-rate_limit_backoff = {'multiplier': 1.0, 'last_429': 0}
-
 USER_AGENTS = [
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -29,126 +27,15 @@ def get_random_headers():
     }
 
 FREE_SOURCES = {
-    "facebook": {
-        "name": "Facebook",
-        "site": "facebook.com",
-        "enabled": True
-    },
-    "instagram": {
-        "name": "Instagram", 
-        "site": "instagram.com",
-        "enabled": True
-    },
-    "linkedin": {
-        "name": "LinkedIn",
-        "site": "linkedin.com/company",
-        "enabled": True
-    },
-    "yelp": {
-        "name": "Yelp",
-        "site": "yelp.com",
-        "enabled": True
-    },
     "yellowpages": {
         "name": "Yellow Pages",
-        "site": "yellowpages.com",
-        "enabled": True
+        "enabled": True,
+        "search_type": "direct"
     },
     "bbb": {
         "name": "BBB",
-        "site": "bbb.org",
-        "enabled": True
-    },
-    "angi": {
-        "name": "Angi",
-        "site": "angi.com",
-        "enabled": True
-    },
-    "thumbtack": {
-        "name": "Thumbtack",
-        "site": "thumbtack.com",
-        "enabled": True
-    },
-    "houzz": {
-        "name": "Houzz",
-        "site": "houzz.com",
-        "enabled": True
-    },
-    "homeadvisor": {
-        "name": "HomeAdvisor",
-        "site": "homeadvisor.com",
-        "enabled": True
-    },
-    "tripadvisor": {
-        "name": "TripAdvisor",
-        "site": "tripadvisor.com",
-        "enabled": True
-    },
-    "opentable": {
-        "name": "OpenTable",
-        "site": "opentable.com",
-        "enabled": True
-    },
-    "manta": {
-        "name": "Manta",
-        "site": "manta.com",
-        "enabled": True
-    },
-    "mapquest": {
-        "name": "MapQuest",
-        "site": "mapquest.com",
-        "enabled": True
-    },
-    "healthgrades": {
-        "name": "Healthgrades",
-        "site": "healthgrades.com",
-        "enabled": True
-    },
-    "avvo": {
-        "name": "Avvo",
-        "site": "avvo.com",
-        "enabled": True
-    },
-    "clutch": {
-        "name": "Clutch",
-        "site": "clutch.co",
-        "enabled": True
-    },
-    "crunchbase": {
-        "name": "Crunchbase",
-        "site": "crunchbase.com",
-        "enabled": True
-    },
-    "twitter": {
-        "name": "Twitter/X",
-        "site": "twitter.com",
-        "enabled": True
-    },
-    "pinterest": {
-        "name": "Pinterest",
-        "site": "pinterest.com",
-        "enabled": True
-    },
-    "bark": {
-        "name": "Bark",
-        "site": "bark.com",
-        "enabled": True
-    },
-    "nextdoor": {
-        "name": "Nextdoor",
-        "site": "nextdoor.com",
-        "enabled": True
-    },
-    "craigslist": {
-        "name": "Craigslist",
-        "site": "craigslist.org",
-        "enabled": True
-    },
-    "web_search": {
-        "name": "Web Search (find websites)",
-        "site": "",
         "enabled": True,
-        "is_general_search": True
+        "search_type": "direct"
     }
 }
 
@@ -160,307 +47,194 @@ def get_enabled_sources():
     return {k: v for k, v in FREE_SOURCES.items() if v.get("enabled", True)}
 
 
-@retry(attempts=3, delay=5)
-def search_google_site(query: str, site: str, num_results: int = 10) -> list:
-    global rate_limit_backoff
-    full_query = f'{query} site:{site}'
-    search_url = f"https://www.google.com/search?q={quote_plus(full_query)}&num={num_results}"
-    
-    base_delay = random.uniform(4.0, 8.0) * rate_limit_backoff['multiplier']
-    time.sleep(base_delay)
-    
-    try:
-        response = requests.get(search_url, headers=get_random_headers(), timeout=15)
-        
-        if response.status_code == 429:
-            rate_limit_backoff['multiplier'] = min(rate_limit_backoff['multiplier'] * 1.5, 5.0)
-            wait_time = random.uniform(30, 60) * rate_limit_backoff['multiplier']
-            print(f"Rate limited on {site}, waiting {int(wait_time)} seconds (backoff: {rate_limit_backoff['multiplier']:.1f}x)...")
-            time.sleep(wait_time)
-            return []
-        
-        response.raise_for_status()
-        
-        soup = BeautifulSoup(response.text, 'html.parser')
-        
-        results = []
-        seen_urls = set()
-        
-        for link in soup.find_all('a', href=True):
-            href = link.get('href', '')
-            
-            if '/url?q=' in href:
-                actual_url = href.split('/url?q=')[1].split('&')[0]
-                actual_url = unquote(actual_url)
-            else:
-                actual_url = href
-            
-            if site.split('/')[0] in actual_url.lower():
-                clean_url = actual_url.split('&')[0].rstrip('/')
-                
-                skip_patterns = ['/sharer', '/share', '/login', '/help', 
-                                '/policies', '/settings', '/search', '/explore',
-                                '/hashtag', '/i/', '/status/']
-                if any(skip in clean_url.lower() for skip in skip_patterns):
-                    continue
-                
-                if clean_url not in seen_urls and len(clean_url) > 20:
-                    seen_urls.add(clean_url)
-                    results.append(clean_url)
-        
-        if results:
-            rate_limit_backoff['multiplier'] = max(1.0, rate_limit_backoff['multiplier'] * 0.9)
-        
-        return results[:num_results]
-        
-    except Exception as e:
-        print(f"Google site search error for '{query}' on {site}: {e}")
-        return []
+def format_location(location: str) -> tuple:
+    """Parse location into city and state."""
+    parts = location.replace(',', ' ').split()
+    if len(parts) >= 2:
+        state = parts[-1].upper()
+        city = ' '.join(parts[:-1])
+        return city, state
+    return location, ''
 
 
-@retry(attempts=3, delay=5)
-def search_google_general(query: str, num_results: int = 10) -> list:
-    """Search Google without site restriction to find business websites."""
-    global rate_limit_backoff
-    search_url = f"https://www.google.com/search?q={quote_plus(query)}&num={num_results}"
+@retry(attempts=3, delay=2)
+def search_yellowpages(business_type: str, location: str, num_results: int = 20) -> list:
+    """Search Yellow Pages directly."""
+    city, state = format_location(location)
     
-    base_delay = random.uniform(4.0, 8.0) * rate_limit_backoff['multiplier']
-    time.sleep(base_delay)
+    search_url = f"https://www.yellowpages.com/search?search_terms={quote_plus(business_type)}&geo_location_terms={quote_plus(f'{city}, {state}')}"
+    
+    time.sleep(random.uniform(1.0, 2.0))
     
     try:
         response = requests.get(search_url, headers=get_random_headers(), timeout=15)
         
-        if response.status_code == 429:
-            rate_limit_backoff['multiplier'] = min(rate_limit_backoff['multiplier'] * 1.5, 5.0)
-            wait_time = random.uniform(30, 60) * rate_limit_backoff['multiplier']
-            print(f"Rate limited on general search, waiting {int(wait_time)} seconds (backoff: {rate_limit_backoff['multiplier']:.1f}x)...")
-            time.sleep(wait_time)
-            return []
-        
-        response.raise_for_status()
-        
-        soup = BeautifulSoup(response.text, 'html.parser')
-        
-        results = []
-        seen_domains = set()
-        
-        skip_domains = [
-            'google.com', 'youtube.com', 'facebook.com', 'instagram.com', 
-            'twitter.com', 'linkedin.com', 'yelp.com', 'yellowpages.com',
-            'bbb.org', 'mapquest.com', 'tripadvisor.com', 'pinterest.com',
-            'wikipedia.org', 'reddit.com', 'amazon.com', 'ebay.com',
-            'craigslist.org', 'indeed.com', 'glassdoor.com', 'angi.com',
-            'thumbtack.com', 'houzz.com', 'homeadvisor.com', 'nextdoor.com',
-            'manta.com', 'clutch.co', 'crunchbase.com', 'bark.com'
-        ]
-        
-        for link in soup.find_all('a', href=True):
-            href = link.get('href', '')
-            
-            if '/url?q=' in href:
-                actual_url = href.split('/url?q=')[1].split('&')[0]
-                actual_url = unquote(actual_url)
-            else:
-                continue
-            
-            if not actual_url.startswith('http'):
-                continue
-            
-            try:
-                from urllib.parse import urlparse
-                parsed = urlparse(actual_url)
-                domain = parsed.netloc.lower().replace('www.', '')
-            except:
-                continue
-            
-            if any(skip in domain for skip in skip_domains):
-                continue
-            
-            if domain in seen_domains:
-                continue
-            
-            clean_url = actual_url.split('&')[0].rstrip('/')
-            if len(clean_url) > 15:
-                seen_domains.add(domain)
-                results.append({
-                    'url': clean_url,
-                    'domain': domain
-                })
-        
-        if results:
-            rate_limit_backoff['multiplier'] = max(1.0, rate_limit_backoff['multiplier'] * 0.9)
-        
-        return results[:num_results]
-        
-    except Exception as e:
-        print(f"Google general search error for '{query}': {e}")
-        return []
-
-
-def extract_name_from_url(url: str, source: str) -> str:
-    try:
-        path = url.rstrip('/').split('/')[-1]
-        path = path.split('?')[0]
-        name = path.replace('-', ' ').replace('_', ' ').replace('.', ' ')
-        name = ' '.join(word.capitalize() for word in name.split() if len(word) > 1)
-        return name if name else f"Business on {source}"
-    except:
-        return f"Business on {source}"
-
-
-def extract_details_from_page(url: str, source_key: str) -> dict:
-    details = {
-        'name': extract_name_from_url(url, FREE_SOURCES.get(source_key, {}).get('name', source_key)),
-        'phone': '',
-        'email': '',
-        'address': '',
-        'website': '',
-        'source_url': url,
-        'source': FREE_SOURCES.get(source_key, {}).get('name', source_key)
-    }
-    
-    try:
-        response = requests.get(url, headers=get_random_headers(), timeout=10)
         if response.status_code != 200:
-            return details
-            
-        text = response.text
-        soup = BeautifulSoup(text, 'html.parser')
+            print(f"Yellow Pages returned status {response.status_code}")
+            return []
         
-        title = soup.find('title')
-        if title and title.string:
-            title_text = title.string.strip()
-            separators = [' | ', ' - ', ' :: ', ' — ']
-            for sep in separators:
-                if sep in title_text:
-                    title_text = title_text.split(sep)[0].strip()
-                    break
-            if len(title_text) > 3 and len(title_text) < 100:
-                details['name'] = title_text
+        soup = BeautifulSoup(response.text, 'html.parser')
+        results = []
         
-        phones = PHONE_PATTERN.findall(text)
-        if phones:
-            phone = phones[0].strip()
-            digits = re.sub(r'\D', '', phone)
-            if 10 <= len(digits) <= 11:
-                details['phone'] = phone
+        business_cards = soup.find_all('div', class_='result')
         
-        emails = EMAIL_PATTERN.findall(text)
-        invalid_domains = ['example.com', 'email.com', 'domain.com', 'test.com', 
-                          'sentry.io', 'facebook.com', 'fb.com', 'instagram.com',
-                          'twitter.com', 'linkedin.com', 'google.com', 'yelp.com']
-        valid_emails = [e for e in emails 
-                       if not any(d in e.lower() for d in invalid_domains)
-                       and not e.startswith('_')
-                       and len(e) < 50]
-        if valid_emails:
-            details['email'] = valid_emails[0]
-        
-        website_patterns = [
-            r'(?:website|web|site|url|homepage)[:\s]*(?:<[^>]+>)?\s*(https?://[^\s<>"\']+)',
-            r'href=["\']?(https?://(?!(?:facebook|instagram|twitter|linkedin|yelp|yellowpages|tripadvisor)[^"\'<>\s]+)[^"\'<>\s]+)',
-        ]
-        for pattern in website_patterns:
-            matches = re.findall(pattern, text, re.IGNORECASE)
-            for match in matches:
-                if any(s in match.lower() for s in ['facebook.com', 'instagram.com', 'twitter.com', 
-                                                     'linkedin.com', 'yelp.com', 'yellowpages.com',
-                                                     'tripadvisor.com', 'google.com', 'bbb.org']):
-                    continue
-                if 'http' in match and len(match) < 100:
-                    details['website'] = match.strip('"\'')
-                    break
-            if details['website']:
-                break
-        
-        address_patterns = [
-            r'(\d+\s+[A-Za-z\s]+(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Court|Ct)[,.\s]+[A-Za-z\s]+,\s*[A-Z]{2}\s*\d{5})',
-        ]
-        for pattern in address_patterns:
-            matches = re.findall(pattern, text)
-            if matches:
-                details['address'] = matches[0].strip()
-                break
+        for card in business_cards[:num_results]:
+            try:
+                name_elem = card.find('a', class_='business-name')
+                name = name_elem.get_text(strip=True) if name_elem else ''
                 
+                if not name:
+                    continue
+                
+                phone_elem = card.find('div', class_='phone') or card.find('div', class_='phones')
+                phone = phone_elem.get_text(strip=True) if phone_elem else ''
+                
+                address_elem = card.find('div', class_='street-address')
+                locality_elem = card.find('div', class_='locality')
+                address_parts = []
+                if address_elem:
+                    address_parts.append(address_elem.get_text(strip=True))
+                if locality_elem:
+                    address_parts.append(locality_elem.get_text(strip=True))
+                address = ', '.join(address_parts)
+                
+                website_elem = card.find('a', class_='track-visit-website')
+                website = website_elem.get('href', '') if website_elem else ''
+                
+                link = name_elem.get('href', '') if name_elem else ''
+                source_url = f"https://www.yellowpages.com{link}" if link.startswith('/') else link
+                
+                results.append({
+                    'name': name,
+                    'phone': phone,
+                    'email': '',
+                    'address': address,
+                    'website': website,
+                    'source_url': source_url,
+                    'source': 'Yellow Pages'
+                })
+            except Exception as e:
+                continue
+        
+        return results
+        
     except Exception as e:
-        print(f"Error extracting details from {url}: {e}")
+        print(f"Yellow Pages search error: {e}")
+        return []
+
+
+@retry(attempts=3, delay=2)
+def search_bbb(business_type: str, location: str, num_results: int = 20) -> list:
+    """Search BBB directly."""
+    city, state = format_location(location)
     
-    return details
+    search_url = f"https://www.bbb.org/search?find_country=USA&find_loc={quote_plus(f'{city}, {state}')}&find_text={quote_plus(business_type)}&find_type=Category&page=1&touched=1"
+    
+    time.sleep(random.uniform(1.0, 2.0))
+    
+    try:
+        response = requests.get(search_url, headers=get_random_headers(), timeout=15)
+        
+        if response.status_code != 200:
+            print(f"BBB returned status {response.status_code}")
+            return []
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        results = []
+        
+        business_cards = soup.find_all('div', {'data-testid': 'result-card'})
+        if not business_cards:
+            business_cards = soup.find_all('a', href=lambda x: x and '/profile/' in x)
+        
+        seen_names = set()
+        for card in business_cards[:num_results * 2]:
+            try:
+                if hasattr(card, 'name') and card.name == 'a':
+                    name = card.get_text(strip=True)
+                    link = card.get('href', '')
+                else:
+                    name_elem = card.find('span', class_='bds-h4') or card.find('a')
+                    name = name_elem.get_text(strip=True) if name_elem else ''
+                    link_elem = card.find('a', href=lambda x: x and '/profile/' in x)
+                    link = link_elem.get('href', '') if link_elem else ''
+                
+                if not name or name in seen_names:
+                    continue
+                seen_names.add(name)
+                
+                phone_elem = card.find('a', href=lambda x: x and 'tel:' in str(x))
+                phone = phone_elem.get_text(strip=True) if phone_elem else ''
+                
+                address = ''
+                
+                source_url = f"https://www.bbb.org{link}" if link.startswith('/') else link
+                
+                results.append({
+                    'name': name,
+                    'phone': phone,
+                    'email': '',
+                    'address': address,
+                    'website': '',
+                    'source_url': source_url,
+                    'source': 'BBB'
+                })
+                
+                if len(results) >= num_results:
+                    break
+                    
+            except Exception as e:
+                continue
+        
+        return results
+        
+    except Exception as e:
+        print(f"BBB search error: {e}")
+        return []
 
 
-def search_free_sources(business_type: str, location: str, 
-                        selected_sources: list = None,
-                        results_per_source: int = 10,
-                        extract_details: bool = True,
-                        progress_callback=None) -> list:
+def search_free_sources(
+    business_type: str,
+    location: str,
+    enabled_sources: list = None,
+    results_per_source: int = 20,
+    extract_details: bool = False,
+    progress_callback = None
+) -> list:
+    """Search enabled free sources for businesses."""
+    
     all_results = []
-    sources_to_search = selected_sources or list(get_enabled_sources().keys())
+    
+    sources_to_search = []
+    if enabled_sources:
+        for source_key in enabled_sources:
+            if source_key in FREE_SOURCES:
+                sources_to_search.append((source_key, FREE_SOURCES[source_key]))
+    else:
+        sources_to_search = [(k, v) for k, v in FREE_SOURCES.items() if v.get('enabled', True)]
     
     total_sources = len(sources_to_search)
     
-    for idx, source_key in enumerate(sources_to_search):
-        source = FREE_SOURCES.get(source_key)
-        if not source:
-            continue
-            
+    for idx, (source_key, source) in enumerate(sources_to_search):
         if progress_callback:
             progress_callback(f"Searching {source['name']}... ({idx+1}/{total_sources})")
         
-        query = f'"{business_type}" "{location}"'
-        
-        if source.get('is_general_search'):
-            web_results = search_google_general(query, results_per_source)
-            for i, web_result in enumerate(web_results):
-                url = web_result['url']
-                domain = web_result['domain']
-                
-                if i > 0:
-                    time.sleep(random.uniform(0.5, 1.5))
-                
-                if extract_details:
-                    details = extract_details_from_page(url, source_key)
-                    if not details.get('website'):
-                        details['website'] = url
-                else:
-                    details = {
-                        'name': domain.split('.')[0].title(),
-                        'phone': '',
-                        'email': '',
-                        'address': '',
-                        'website': url,
-                        'source_url': url,
-                        'source': source['name']
-                    }
-                
-                details['business_type'] = business_type
-                details['location'] = location
-                all_results.append(details)
-        else:
-            urls = search_google_site(query, source['site'], results_per_source)
+        try:
+            if source_key == 'yellowpages':
+                results = search_yellowpages(business_type, location, results_per_source)
+            elif source_key == 'bbb':
+                results = search_bbb(business_type, location, results_per_source)
+            else:
+                results = []
             
-            for i, url in enumerate(urls):
-                if i > 0:
-                    time.sleep(random.uniform(0.5, 1.5))
+            for result in results:
+                result['business_type'] = business_type
+                result['location'] = location
+                all_results.append(result)
                 
-                if extract_details:
-                    details = extract_details_from_page(url, source_key)
-                else:
-                    details = {
-                        'name': extract_name_from_url(url, source['name']),
-                        'phone': '',
-                        'email': '',
-                        'address': '',
-                        'website': '',
-                        'source_url': url,
-                        'source': source['name']
-                    }
-                
-                details['business_type'] = business_type
-                details['location'] = location
-                all_results.append(details)
+        except Exception as e:
+            print(f"Error searching {source['name']}: {e}")
         
-        source_delay = random.uniform(5.0, 10.0) * rate_limit_backoff['multiplier']
-        time.sleep(source_delay)
+        time.sleep(random.uniform(2.0, 4.0))
     
     return all_results
 
@@ -469,71 +243,113 @@ def deduplicate_results(results: list) -> list:
     seen = set()
     unique = []
     
-    for r in results:
-        phone = r.get('phone', '').strip()
-        email = r.get('email', '').strip().lower()
-        name = r.get('name', '').strip().lower()
-        
-        if phone:
-            phone_digits = re.sub(r'\D', '', phone)
-            key = f"phone:{phone_digits}"
-        elif email:
-            key = f"email:{email}"
-        elif name:
-            key = f"name:{name[:30]}"
-        else:
-            key = f"url:{r.get('source_url', '')}"
-        
-        if key not in seen:
+    for result in results:
+        key = (result.get('name', '').lower().strip(), result.get('phone', '').strip())
+        if key[0] and key not in seen:
             seen.add(key)
-            unique.append(r)
+            unique.append(result)
     
     return unique
 
 
-def search_all_free_sources(categories: list, locations: list,
-                            selected_sources: list = None,
-                            target_count: int = 100,
-                            results_per_source: int = 10,
-                            extract_details: bool = True,
-                            progress_callback=None,
-                            status_callback=None) -> list:
+def search_and_filter(
+    business_types: list,
+    locations: list,
+    enabled_sources: list = None,
+    results_per_source: int = 20,
+    target_count: int = 100,
+    extract_details: bool = False,
+    progress_callback = None,
+    filter_callback = None
+) -> list:
+    """Main search function that searches across all business types and locations."""
+    
     all_results = []
-    sources_to_search = selected_sources or list(get_enabled_sources().keys())
+    total_searches = len(business_types) * len(locations)
+    current_search = 0
     
-    total_combos = len(categories) * len(locations)
-    combo_idx = 0
-    
-    for category in categories:
+    for business_type in business_types:
         for location in locations:
-            combo_idx += 1
+            current_search += 1
+            
+            if progress_callback:
+                progress_callback(f"Searching '{business_type}' in {location} ({current_search}/{total_searches})")
+            
+            results = search_free_sources(
+                business_type=business_type,
+                location=location,
+                enabled_sources=enabled_sources,
+                results_per_source=results_per_source,
+                extract_details=extract_details,
+                progress_callback=progress_callback
+            )
+            
+            if filter_callback:
+                results = [r for r in results if filter_callback(r)]
+            
+            all_results.extend(results)
             
             if len(all_results) >= target_count:
                 break
-                
+        
+        if len(all_results) >= target_count:
+            break
+    
+    unique_results = deduplicate_results(all_results)
+    
+    return unique_results[:target_count]
+
+
+def get_source_options():
+    """Get list of available source keys."""
+    return list(FREE_SOURCES.keys())
+
+
+def search_all_free_sources(
+    categories: list,
+    locations: list,
+    selected_sources: list = None,
+    target_count: int = 100,
+    results_per_source: int = 20,
+    extract_details: bool = False,
+    progress_callback = None,
+    status_callback = None
+) -> list:
+    """Search all enabled free sources for businesses.
+    
+    This is the main entry point called by app.py.
+    """
+    all_results = []
+    total_combos = len(categories) * len(locations)
+    current_combo = 0
+    
+    for category in categories:
+        for location in locations:
+            current_combo += 1
+            
             if status_callback:
-                status_callback(f"Searching: {category} in {location} ({combo_idx}/{total_combos})")
+                status_callback(f"Searching '{category}' in {location} ({current_combo}/{total_combos})")
             
             results = search_free_sources(
                 business_type=category,
                 location=location,
-                selected_sources=sources_to_search,
+                enabled_sources=selected_sources,
                 results_per_source=results_per_source,
                 extract_details=extract_details,
                 progress_callback=progress_callback
             )
             
             all_results.extend(results)
-            all_results = deduplicate_results(all_results)
             
             if progress_callback:
-                progress_callback(f"Found {len(all_results)} unique leads so far...")
+                progress_callback(len(all_results), target_count)
+            
+            if len(all_results) >= target_count:
+                break
         
         if len(all_results) >= target_count:
             break
     
-    return all_results[:target_count]
-
-
-def get_source_options():
-    return [(v['name'], k) for k, v in FREE_SOURCES.items()]
+    unique_results = deduplicate_results(all_results)
+    
+    return unique_results[:target_count]
