@@ -5,6 +5,7 @@ import requests
 from bs4 import BeautifulSoup
 from urllib.parse import quote_plus, unquote
 from utils import retry
+from proxy_manager import get_proxy, set_proxies, has_proxies, get_proxy_count
 
 USER_AGENTS = [
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -14,6 +15,63 @@ USER_AGENTS = [
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
 ]
+
+FREE_SOURCES = {
+    "yellowpages": {"name": "Yellow Pages", "enabled": True, "search_type": "direct"},
+    "bbb": {"name": "BBB", "enabled": True, "search_type": "direct"},
+    "yelp": {"name": "Yelp", "enabled": True, "search_type": "google_site"},
+    "manta": {"name": "Manta", "enabled": True, "search_type": "google_site"},
+    "mapquest": {"name": "MapQuest", "enabled": True, "search_type": "google_site"},
+    "facebook": {"name": "Facebook", "enabled": True, "search_type": "google_site"},
+    "linkedin": {"name": "LinkedIn", "enabled": True, "search_type": "google_site"},
+    "instagram": {"name": "Instagram", "enabled": True, "search_type": "google_site"},
+    "twitter": {"name": "Twitter/X", "enabled": True, "search_type": "google_site"},
+    "pinterest": {"name": "Pinterest", "enabled": True, "search_type": "google_site"},
+    "angi": {"name": "Angi", "enabled": True, "search_type": "google_site"},
+    "thumbtack": {"name": "Thumbtack", "enabled": True, "search_type": "google_site"},
+    "houzz": {"name": "Houzz", "enabled": True, "search_type": "google_site"},
+    "homeadvisor": {"name": "HomeAdvisor", "enabled": True, "search_type": "google_site"},
+    "bark": {"name": "Bark", "enabled": True, "search_type": "google_site"},
+    "tripadvisor": {"name": "TripAdvisor", "enabled": True, "search_type": "google_site"},
+    "opentable": {"name": "OpenTable", "enabled": True, "search_type": "google_site"},
+    "healthgrades": {"name": "Healthgrades", "enabled": True, "search_type": "google_site"},
+    "avvo": {"name": "Avvo", "enabled": True, "search_type": "google_site"},
+    "clutch": {"name": "Clutch", "enabled": True, "search_type": "google_site"},
+    "crunchbase": {"name": "Crunchbase", "enabled": True, "search_type": "google_site"},
+    "nextdoor": {"name": "Nextdoor", "enabled": True, "search_type": "google_site"},
+    "craigslist": {"name": "Craigslist", "enabled": True, "search_type": "google_site"},
+    "websearch": {"name": "Web Search", "enabled": True, "search_type": "google_web"},
+}
+
+SITE_DOMAINS = {
+    "yelp": "yelp.com",
+    "manta": "manta.com",
+    "mapquest": "mapquest.com",
+    "facebook": "facebook.com",
+    "linkedin": "linkedin.com",
+    "instagram": "instagram.com",
+    "twitter": "twitter.com",
+    "pinterest": "pinterest.com",
+    "angi": "angi.com",
+    "thumbtack": "thumbtack.com",
+    "houzz": "houzz.com",
+    "homeadvisor": "homeadvisor.com",
+    "bark": "bark.com",
+    "tripadvisor": "tripadvisor.com",
+    "opentable": "opentable.com",
+    "healthgrades": "healthgrades.com",
+    "avvo": "avvo.com",
+    "clutch": "clutch.co",
+    "crunchbase": "crunchbase.com",
+    "nextdoor": "nextdoor.com",
+    "craigslist": "craigslist.org",
+}
+
+PHONE_PATTERN = re.compile(r'\+?1?[-.\s]?\(?[0-9]{3}\)?[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}')
+EMAIL_PATTERN = re.compile(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
+
+FAKE_DOMAINS = ['localsearch.com', 'local.com', 'yext.com', 'yellowpages.com', 'superpages.com']
+
 
 def get_random_headers():
     return {
@@ -26,21 +84,31 @@ def get_random_headers():
         'Upgrade-Insecure-Requests': '1',
     }
 
-FREE_SOURCES = {
-    "yellowpages": {
-        "name": "Yellow Pages",
-        "enabled": True,
-        "search_type": "direct"
-    },
-    "bbb": {
-        "name": "BBB",
-        "enabled": True,
-        "search_type": "direct"
-    }
-}
 
-PHONE_PATTERN = re.compile(r'\+?1?[-.\s]?\(?[0-9]{3}\)?[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}')
-EMAIL_PATTERN = re.compile(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
+def make_request(url: str, timeout: int = 15) -> requests.Response:
+    """Make a request with proxy rotation support."""
+    proxy = get_proxy() if has_proxies() else None
+    try:
+        response = requests.get(
+            url, 
+            headers=get_random_headers(), 
+            timeout=timeout,
+            proxies=proxy,
+            allow_redirects=True
+        )
+        return response
+    except Exception as e:
+        if proxy:
+            proxy_alt = get_proxy()
+            if proxy_alt and proxy_alt != proxy:
+                return requests.get(
+                    url, 
+                    headers=get_random_headers(), 
+                    timeout=timeout,
+                    proxies=proxy_alt,
+                    allow_redirects=True
+                )
+        raise e
 
 
 def get_enabled_sources():
@@ -55,6 +123,13 @@ def format_location(location: str) -> tuple:
         city = ' '.join(parts[:-1])
         return city, state
     return location, ''
+
+
+def is_fake_website(website: str) -> bool:
+    """Check if website is a fake/placeholder domain."""
+    if not website:
+        return False
+    return any(fake in website.lower() for fake in FAKE_DOMAINS)
 
 
 @retry(attempts=3, delay=2)
@@ -72,7 +147,7 @@ def search_yellowpages(business_type: str, location: str, num_results: int = 100
         time.sleep(random.uniform(1.5, 3.0))
         
         try:
-            response = requests.get(search_url, headers=get_random_headers(), timeout=15)
+            response = make_request(search_url)
             
             if response.status_code != 200:
                 print(f"Yellow Pages returned status {response.status_code} on page {page}")
@@ -107,9 +182,7 @@ def search_yellowpages(business_type: str, location: str, num_results: int = 100
                     website_elem = card.find('a', class_='track-visit-website')
                     website = website_elem.get('href', '') if website_elem else ''
                     
-                    # Filter out fake/placeholder websites
-                    fake_domains = ['localsearch.com', 'local.com', 'yext.com', 'yellowpages.com', 'superpages.com']
-                    if website and any(fake in website.lower() for fake in fake_domains):
+                    if is_fake_website(website):
                         website = ''
                     
                     link = name_elem.get('href', '') if name_elem else ''
@@ -146,7 +219,7 @@ def search_bbb(business_type: str, location: str, num_results: int = 20) -> list
     time.sleep(random.uniform(1.0, 2.0))
     
     try:
-        response = requests.get(search_url, headers=get_random_headers(), timeout=15)
+        response = make_request(search_url)
         
         if response.status_code != 200:
             print(f"BBB returned status {response.status_code}")
@@ -205,6 +278,207 @@ def search_bbb(business_type: str, location: str, num_results: int = 20) -> list
         return []
 
 
+@retry(attempts=2, delay=1)
+def search_duckduckgo_site(business_type: str, location: str, site_domain: str, source_name: str, num_results: int = 20) -> list:
+    """Search DuckDuckGo with site: operator to find businesses on specific platforms."""
+    city, state = format_location(location)
+    
+    query = f'site:{site_domain} {business_type} {city} {state}'
+    search_url = f"https://html.duckduckgo.com/html/?q={quote_plus(query)}"
+    
+    time.sleep(random.uniform(1.5, 3.0))
+    
+    try:
+        response = make_request(search_url, timeout=20)
+        
+        if response.status_code not in [200, 202]:
+            print(f"DuckDuckGo search returned status {response.status_code}")
+            return []
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        results = []
+        seen_names = set()
+        
+        for r in soup.find_all('div', class_='result'):
+            try:
+                title_elem = r.find('a', class_='result__a')
+                if not title_elem:
+                    continue
+                
+                title = title_elem.get_text(strip=True)
+                
+                raw_link = title_elem.get('href', '')
+                link = ''
+                if 'uddg=' in raw_link:
+                    link = unquote(raw_link.split('uddg=')[1].split('&')[0])
+                elif raw_link.startswith('http'):
+                    link = raw_link
+                
+                if not link or site_domain not in link:
+                    continue
+                
+                name = extract_business_name_from_title(title, source_name)
+                if not name or name in seen_names:
+                    continue
+                
+                seen_names.add(name)
+                
+                snippet_elem = r.find('a', class_='result__snippet')
+                snippet = snippet_elem.get_text(strip=True) if snippet_elem else ''
+                
+                phone = ''
+                phones = PHONE_PATTERN.findall(snippet)
+                if phones:
+                    phone = phones[0]
+                
+                results.append({
+                    'name': name,
+                    'phone': phone,
+                    'email': '',
+                    'address': '',
+                    'website': link if source_name in ['Facebook', 'LinkedIn', 'Instagram', 'Twitter/X'] else '',
+                    'source_url': link,
+                    'source': source_name
+                })
+                
+                if len(results) >= num_results:
+                    break
+                    
+            except Exception as e:
+                continue
+        
+        return results
+        
+    except Exception as e:
+        print(f"DuckDuckGo site search error for {source_name}: {e}")
+        return []
+
+
+@retry(attempts=2, delay=1)
+def search_duckduckgo_web(business_type: str, location: str, num_results: int = 20) -> list:
+    """Search DuckDuckGo for business websites directly."""
+    city, state = format_location(location)
+    
+    query = f'{business_type} {city} {state} contact'
+    search_url = f"https://html.duckduckgo.com/html/?q={quote_plus(query)}"
+    
+    time.sleep(random.uniform(1.5, 3.0))
+    
+    try:
+        response = make_request(search_url, timeout=20)
+        
+        if response.status_code not in [200, 202]:
+            return []
+        
+        soup = BeautifulSoup(response.text, 'html.parser')
+        results = []
+        seen_domains = set()
+        
+        skip_domains = list(SITE_DOMAINS.values()) + FAKE_DOMAINS + ['google.com', 'bing.com', 'yahoo.com', 'duckduckgo.com']
+        
+        for r in soup.find_all('div', class_='result'):
+            try:
+                title_elem = r.find('a', class_='result__a')
+                if not title_elem:
+                    continue
+                
+                title = title_elem.get_text(strip=True)
+                
+                raw_link = title_elem.get('href', '')
+                link = ''
+                if 'uddg=' in raw_link:
+                    link = unquote(raw_link.split('uddg=')[1].split('&')[0])
+                elif raw_link.startswith('http'):
+                    link = raw_link
+                
+                if not link or not link.startswith('http'):
+                    continue
+                
+                if any(skip in link.lower() for skip in skip_domains):
+                    continue
+                
+                from urllib.parse import urlparse
+                domain = urlparse(link).netloc
+                if domain in seen_domains:
+                    continue
+                seen_domains.add(domain)
+                
+                snippet_elem = r.find('a', class_='result__snippet')
+                snippet = snippet_elem.get_text(strip=True) if snippet_elem else ''
+                
+                phone = ''
+                phones = PHONE_PATTERN.findall(snippet)
+                if phones:
+                    phone = phones[0]
+                
+                name = title.split(' - ')[0].split(' | ')[0].strip()
+                
+                results.append({
+                    'name': name,
+                    'phone': phone,
+                    'email': '',
+                    'address': '',
+                    'website': link,
+                    'source_url': link,
+                    'source': 'Web Search'
+                })
+                
+                if len(results) >= num_results:
+                    break
+                    
+            except Exception as e:
+                continue
+        
+        return results
+        
+    except Exception as e:
+        print(f"DuckDuckGo web search error: {e}")
+        return []
+
+
+def extract_business_name_from_title(title: str, source_name: str) -> str:
+    """Extract business name from search result title."""
+    separators = [' - ', ' | ', ' :: ', ' — ', ' – ']
+    for sep in separators:
+        if sep in title:
+            parts = title.split(sep)
+            for part in parts:
+                clean = part.strip()
+                if clean and source_name.lower() not in clean.lower():
+                    if len(clean) > 3 and len(clean) < 100:
+                        return clean
+    
+    clean = title.strip()
+    for src in ['Yelp', 'Facebook', 'LinkedIn', 'Instagram', 'Twitter', 'Pinterest', 'TripAdvisor']:
+        clean = clean.replace(f' - {src}', '').replace(f' | {src}', '').replace(f' on {src}', '')
+    
+    return clean if len(clean) > 3 and len(clean) < 100 else ''
+
+
+def search_source(source_key: str, business_type: str, location: str, num_results: int = 20) -> list:
+    """Search a specific source."""
+    source = FREE_SOURCES.get(source_key)
+    if not source:
+        return []
+    
+    source_name = source['name']
+    search_type = source.get('search_type', 'direct')
+    
+    if search_type == 'direct':
+        if source_key == 'yellowpages':
+            return search_yellowpages(business_type, location, num_results)
+        elif source_key == 'bbb':
+            return search_bbb(business_type, location, num_results)
+    elif search_type == 'google_site':
+        domain = SITE_DOMAINS.get(source_key)
+        if domain:
+            return search_duckduckgo_site(business_type, location, domain, source_name, num_results)
+    elif search_type == 'google_web':
+        return search_duckduckgo_web(business_type, location, num_results)
+    
+    return []
+
+
 def search_free_sources(
     business_type: str,
     location: str,
@@ -232,12 +506,7 @@ def search_free_sources(
             progress_callback(f"Searching {source['name']}... ({idx+1}/{total_sources})")
         
         try:
-            if source_key == 'yellowpages':
-                results = search_yellowpages(business_type, location, results_per_source)
-            elif source_key == 'bbb':
-                results = search_bbb(business_type, location, results_per_source)
-            else:
-                results = []
+            results = search_source(source_key, business_type, location, results_per_source)
             
             for result in results:
                 result['business_type'] = business_type
@@ -247,7 +516,7 @@ def search_free_sources(
         except Exception as e:
             print(f"Error searching {source['name']}: {e}")
         
-        time.sleep(random.uniform(2.0, 4.0))
+        time.sleep(random.uniform(1.5, 3.0))
     
     return all_results
 
@@ -326,12 +595,18 @@ def search_all_free_sources(
     results_per_source: int = 20,
     extract_details: bool = False,
     progress_callback = None,
-    status_callback = None
+    status_callback = None,
+    proxy_text: str = None
 ) -> list:
     """Search all enabled free sources for businesses.
     
     This is the main entry point called by app.py.
     """
+    if proxy_text:
+        set_proxies(proxy_text)
+        if has_proxies():
+            print(f"Using {get_proxy_count()} proxies with rotation")
+    
     all_results = []
     total_combos = len(categories) * len(locations)
     current_combo = 0

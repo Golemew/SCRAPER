@@ -235,13 +235,17 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("### 🌐 Proxy Settings (Optional)")
     
-    proxy_string = st.text_input(
-        "Proxy (IP:PORT:USERNAME:PASSWORD)",
-        value=get_session_val("proxy_string", ""),
-        help="Enter proxy in format: IP:PORT:USERNAME:PASSWORD (e.g., 130.180.241.113:7487:user:pass). Leave empty to use server IP.",
-        type="password"
+    proxy_text = st.text_area(
+        "Proxies (one per line)",
+        value=get_session_val("proxy_text", ""),
+        height=100,
+        help="Enter proxies in format IP:PORT:USERNAME:PASSWORD (one per line). Multiple proxies will be rotated automatically. Leave empty to use server IP."
     )
-    st.session_state["proxy_string"] = proxy_string
+    st.session_state["filter_proxy_text"] = proxy_text
+    
+    if proxy_text.strip():
+        proxy_count = len([p for p in proxy_text.strip().split('\n') if p.strip() and not p.strip().startswith('#')])
+        st.caption(f"✓ {proxy_count} proxy(ies) configured - will rotate automatically")
     
     st.markdown("---")
     st.markdown("### 5️⃣ Filter Settings")
@@ -504,7 +508,7 @@ if start_scraping:
                             if website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
                                 if extract_emails:
                                     status_text.markdown(f"📧 Extracting email and FB link from {website[:50]}...")
-                                    email, facebook_url = extract_email_from_website(website, proxy_string=proxy_string)
+                                    email, facebook_url = extract_email_from_website(website, proxy_string=proxy_text)
                                     if email:
                                         emails_found += 1
                             
@@ -578,7 +582,8 @@ if start_scraping:
                     results_per_source=100,
                     extract_details=True,
                     progress_callback=update_free_progress,
-                    status_callback=update_free_status
+                    status_callback=update_free_status,
+                    proxy_text=proxy_text
                 )
                 
                 free_batch = []
@@ -608,7 +613,7 @@ if start_scraping:
                     facebook_url = ''
                     if extract_emails and website:
                         free_status.markdown(f"📧 Extracting email from {website[:50]}...")
-                        extracted_email, fb_url = extract_email_from_website(website, proxy_string=proxy_string)
+                        extracted_email, fb_url = extract_email_from_website(website, proxy_string=proxy_text)
                         if extracted_email:
                             email = extracted_email
                             emails_found += 1
