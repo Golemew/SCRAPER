@@ -342,7 +342,7 @@ def search_all_free_sources(
             all_results.extend(results)
             
             if progress_callback:
-                progress_callback(len(all_results), target_count)
+                progress_callback(f"Found {len(all_results)} businesses so far (target: {target_count})")
             
             if len(all_results) >= target_count:
                 break
