@@ -504,7 +504,7 @@ if start_scraping:
                             if website and "facebook.com" not in (website or "").lower() and "instagram.com" not in (website or "").lower():
                                 if extract_emails:
                                     status_text.markdown(f"📧 Extracting email and FB link from {website[:50]}...")
-                                    email, facebook_url = extract_email_from_website(website)
+                                    email, facebook_url = extract_email_from_website(website, proxy_string=proxy_string)
                                     if email:
                                         emails_found += 1
                             
@@ -608,7 +608,7 @@ if start_scraping:
                     facebook_url = ''
                     if extract_emails and website:
                         free_status.markdown(f"📧 Extracting email from {website[:50]}...")
-                        extracted_email, fb_url = extract_email_from_website(website)
+                        extracted_email, fb_url = extract_email_from_website(website, proxy_string=proxy_string)
                         if extracted_email:
                             email = extracted_email
                             emails_found += 1
