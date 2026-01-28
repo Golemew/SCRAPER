@@ -233,6 +233,17 @@ with st.sidebar:
     )
     
     st.markdown("---")
+    st.markdown("### 🌐 Proxy Settings (Optional)")
+    
+    proxy_string = st.text_input(
+        "Proxy (IP:PORT:USERNAME:PASSWORD)",
+        value=get_session_val("proxy_string", ""),
+        help="Enter proxy in format: IP:PORT:USERNAME:PASSWORD (e.g., 130.180.241.113:7487:user:pass). Leave empty to use server IP.",
+        type="password"
+    )
+    st.session_state["proxy_string"] = proxy_string
+    
+    st.markdown("---")
     st.markdown("### 5️⃣ Filter Settings")
     
     require_phone = st.checkbox(
