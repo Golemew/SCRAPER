@@ -1,9 +1,30 @@
 import re
 import time
+import random
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import quote_plus, unquote
 from utils import retry
+
+USER_AGENTS = [
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+]
+
+def get_random_headers():
+    return {
+        'User-Agent': random.choice(USER_AGENTS),
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.5',
+        'Accept-Encoding': 'gzip, deflate',
+        'DNT': '1',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+    }
 
 FREE_SOURCES = {
     "facebook": {
@@ -129,16 +150,6 @@ FREE_SOURCES = {
     }
 }
 
-HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-    'Accept-Language': 'en-US,en;q=0.5',
-    'Accept-Encoding': 'gzip, deflate',
-    'DNT': '1',
-    'Connection': 'keep-alive',
-    'Upgrade-Insecure-Requests': '1',
-}
-
 PHONE_PATTERN = re.compile(r'\+?1?[-.\s]?\(?[0-9]{3}\)?[-.\s]?[0-9]{3}[-.\s]?[0-9]{4}')
 EMAIL_PATTERN = re.compile(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
 
@@ -147,13 +158,21 @@ def get_enabled_sources():
     return {k: v for k, v in FREE_SOURCES.items() if v.get("enabled", True)}
 
 
-@retry(attempts=3, delay=1)
+@retry(attempts=3, delay=2)
 def search_google_site(query: str, site: str, num_results: int = 10) -> list:
     full_query = f'{query} site:{site}'
     search_url = f"https://www.google.com/search?q={quote_plus(full_query)}&num={num_results}"
     
+    time.sleep(random.uniform(1.5, 3.0))
+    
     try:
-        response = requests.get(search_url, headers=HEADERS, timeout=15)
+        response = requests.get(search_url, headers=get_random_headers(), timeout=15)
+        
+        if response.status_code == 429:
+            print(f"Rate limited on {site}, waiting 10 seconds...")
+            time.sleep(10)
+            return []
+        
         response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
@@ -190,13 +209,21 @@ def search_google_site(query: str, site: str, num_results: int = 10) -> list:
         return []
 
 
-@retry(attempts=3, delay=1)
+@retry(attempts=3, delay=2)
 def search_google_general(query: str, num_results: int = 10) -> list:
     """Search Google without site restriction to find business websites."""
     search_url = f"https://www.google.com/search?q={quote_plus(query)}&num={num_results}"
     
+    time.sleep(random.uniform(1.5, 3.0))
+    
     try:
-        response = requests.get(search_url, headers=HEADERS, timeout=15)
+        response = requests.get(search_url, headers=get_random_headers(), timeout=15)
+        
+        if response.status_code == 429:
+            print(f"Rate limited on general search, waiting 10 seconds...")
+            time.sleep(10)
+            return []
+        
         response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
@@ -277,7 +304,7 @@ def extract_details_from_page(url: str, source_key: str) -> dict:
     }
     
     try:
-        response = requests.get(url, headers=HEADERS, timeout=10)
+        response = requests.get(url, headers=get_random_headers(), timeout=10)
         if response.status_code != 200:
             return details
             
@@ -367,9 +394,12 @@ def search_free_sources(business_type: str, location: str,
         
         if source.get('is_general_search'):
             web_results = search_google_general(query, results_per_source)
-            for web_result in web_results:
+            for i, web_result in enumerate(web_results):
                 url = web_result['url']
                 domain = web_result['domain']
+                
+                if i > 0:
+                    time.sleep(random.uniform(0.5, 1.5))
                 
                 if extract_details:
                     details = extract_details_from_page(url, source_key)
@@ -392,7 +422,10 @@ def search_free_sources(business_type: str, location: str,
         else:
             urls = search_google_site(query, source['site'], results_per_source)
             
-            for url in urls:
+            for i, url in enumerate(urls):
+                if i > 0:
+                    time.sleep(random.uniform(0.5, 1.5))
+                
                 if extract_details:
                     details = extract_details_from_page(url, source_key)
                 else:
@@ -410,7 +443,7 @@ def search_free_sources(business_type: str, location: str,
                 details['location'] = location
                 all_results.append(details)
         
-        time.sleep(1)
+        time.sleep(random.uniform(2.0, 4.0))
     
     return all_results
 
