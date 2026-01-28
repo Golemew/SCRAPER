@@ -10,11 +10,7 @@ EMAIL_REGEX = re.compile(
 
 COMMON_CONTACT_PATHS = [
     '/contact',
-    '/contact-us',
-    '/contactus',
     '/about',
-    '/about-us',
-    '/aboutus',
 ]
 
 EXCLUDED_EMAILS = {
@@ -84,8 +80,8 @@ def find_facebook_links(text: str, base_url: str) -> set:
     return fb_links
 
 
-@retry(attempts=2, delay=1)
-def fetch_page_content(url: str, timeout: int = 10) -> str:
+@retry(attempts=1, delay=0.5)
+def fetch_page_content(url: str, timeout: int = 5) -> str:
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',

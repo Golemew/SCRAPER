@@ -564,7 +564,7 @@ if start_scraping:
                     locations=areas,
                     selected_sources=selected_free_sources,
                     target_count=remaining_target,
-                    results_per_source=5,
+                    results_per_source=100,
                     extract_details=True,
                     progress_callback=update_free_progress,
                     status_callback=update_free_status
