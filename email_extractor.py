@@ -10,7 +10,9 @@ EMAIL_REGEX = re.compile(
 
 COMMON_CONTACT_PATHS = [
     '/contact',
+    '/contact-us',
     '/about',
+    '/about-us',
 ]
 
 EXCLUDED_EMAILS = {
@@ -62,6 +64,14 @@ def extract_emails_from_text(text: str) -> set:
     
     found = EMAIL_REGEX.findall(text)
     valid_emails = {e.lower() for e in found if is_valid_email(e)}
+    
+    # Also look for mailto: links which are more reliable
+    mailto_pattern = re.compile(r'mailto:([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})', re.IGNORECASE)
+    mailto_emails = mailto_pattern.findall(text)
+    for email in mailto_emails:
+        if is_valid_email(email):
+            valid_emails.add(email.lower())
+    
     return valid_emails
 
 

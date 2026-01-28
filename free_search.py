@@ -107,6 +107,11 @@ def search_yellowpages(business_type: str, location: str, num_results: int = 100
                     website_elem = card.find('a', class_='track-visit-website')
                     website = website_elem.get('href', '') if website_elem else ''
                     
+                    # Filter out fake/placeholder websites
+                    fake_domains = ['localsearch.com', 'local.com', 'yext.com', 'yellowpages.com', 'superpages.com']
+                    if website and any(fake in website.lower() for fake in fake_domains):
+                        website = ''
+                    
                     link = name_elem.get('href', '') if name_elem else ''
                     source_url = f"https://www.yellowpages.com{link}" if link.startswith('/') else link
                     
