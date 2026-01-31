@@ -127,6 +127,56 @@ def fetch_page_content(url: str, timeout: int = 8) -> str:
         return ""
 
 
+def extract_website_from_facebook(facebook_url: str, proxy_string: str = None) -> tuple[str, str]:
+    """Extract website URL and email from a Facebook business page.
+    
+    Returns (website_url, email) tuple.
+    """
+    if not facebook_url or 'facebook.com' not in facebook_url.lower():
+        return "", ""
+    
+    if proxy_string:
+        init_proxies(proxy_string)
+    
+    if not has_proxies():
+        return "", ""
+    
+    try:
+        content = fetch_page_content(facebook_url)
+        if not content:
+            return "", ""
+        
+        website = ""
+        email = ""
+        
+        website_patterns = [
+            re.compile(r'href=["\']?(https?://(?!(?:www\.)?facebook\.com)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}[^"\'>\s]*)["\']?', re.IGNORECASE),
+            re.compile(r'"website":\s*"(https?://[^"]+)"', re.IGNORECASE),
+            re.compile(r'Website[:\s]+<[^>]*href=["\']?(https?://[^"\'>\s]+)', re.IGNORECASE),
+        ]
+        
+        for pattern in website_patterns:
+            matches = pattern.findall(content)
+            for match in matches:
+                url = match.strip()
+                if not any(skip in url.lower() for skip in ['facebook.com', 'instagram.com', 'twitter.com', 'linkedin.com', 'youtube.com', 'tiktok.com']):
+                    if len(url) < 200:
+                        website = url
+                        break
+            if website:
+                break
+        
+        emails = extract_emails_from_text(content)
+        if emails:
+            email = sorted(emails)[0]
+        
+        return website, email
+        
+    except Exception as e:
+        print(f"Error extracting from Facebook {facebook_url}: {e}")
+        return "", ""
+
+
 def extract_email_from_website(website_url: str, proxy_string: str = None) -> tuple[str, str]:
     if not website_url:
         return "", ""

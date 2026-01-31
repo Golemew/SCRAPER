@@ -6,7 +6,7 @@ from places_client import search_places, get_place_details
 from filters import should_keep_business, check_phone_required, is_chain_or_franchise
 from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers
 from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS, CHAIN_FRANCHISES
-from email_extractor import extract_email_from_website
+from email_extractor import extract_email_from_website, extract_website_from_facebook
 from facebook_search import search_facebook_pages
 from free_search import FREE_SOURCES, search_all_free_sources, get_source_options
 
@@ -619,14 +619,37 @@ if start_scraping:
                         continue
                     
                     facebook_url = ''
-                    if extract_emails and website:
-                        free_status.markdown(f"📧 Extracting email from {website[:50]}...")
-                        extracted_email, fb_url = extract_email_from_website(website, proxy_string=proxy_text)
-                        if extracted_email:
-                            email = extracted_email
-                            emails_found += 1
-                        if fb_url:
-                            facebook_url = fb_url
+                    source_url = fr.get('source_url', '')
+                    source_name_lower = fr.get('source', '').lower()
+                    
+                    if 'facebook' in source_name_lower and source_url:
+                        facebook_url = source_url
+                    
+                    if extract_emails:
+                        if website and 'facebook.com' not in website.lower() and 'instagram.com' not in website.lower():
+                            free_status.markdown(f"📧 Extracting email from {website[:50]}...")
+                            extracted_email, fb_url = extract_email_from_website(website, proxy_string=proxy_text)
+                            if extracted_email:
+                                email = extracted_email
+                                emails_found += 1
+                            if fb_url and not facebook_url:
+                                facebook_url = fb_url
+                        
+                        if facebook_url and (not website or not email):
+                            free_status.markdown(f"🔍 Extracting data from Facebook page...")
+                            fb_website, fb_email = extract_website_from_facebook(facebook_url, proxy_string=proxy_text)
+                            if fb_website and not website:
+                                website = fb_website
+                            if fb_email and not email:
+                                email = fb_email
+                                emails_found += 1
+                        
+                        if website and not email and 'facebook.com' not in website.lower():
+                            free_status.markdown(f"📧 Extracting email from {website[:50]}...")
+                            extracted_email, _ = extract_email_from_website(website, proxy_string=proxy_text)
+                            if extracted_email:
+                                email = extracted_email
+                                emails_found += 1
                     
                     source_name = fr.get('source', 'Free Mode')
                     category_with_source = fr.get('business_type', '') + f" (via {source_name})"

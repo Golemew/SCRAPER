@@ -689,6 +689,7 @@ def search_all_free_sources(
     """Search all enabled free sources for businesses.
     
     This is the main entry point called by app.py.
+    Searches ALL categories and locations to maximize results.
     """
     if proxy_text:
         set_proxies(proxy_text)
@@ -698,6 +699,9 @@ def search_all_free_sources(
     all_results = []
     total_combos = len(categories) * len(locations)
     current_combo = 0
+    
+    target_multiplier = 3
+    search_target = target_count * target_multiplier
     
     for category in categories:
         for location in locations:
@@ -717,17 +721,26 @@ def search_all_free_sources(
             
             all_results.extend(results)
             
+            unique_so_far = len(deduplicate_results(all_results))
             if progress_callback:
-                progress_callback(f"Found {len(all_results)} businesses so far (target: {target_count})")
+                progress_callback(f"Found {unique_so_far} unique businesses so far (target: {target_count})")
             
-            if len(all_results) >= target_count:
-                break
+            if unique_so_far >= search_target:
+                if progress_callback:
+                    progress_callback(f"Collected enough raw results ({unique_so_far}), continuing to ensure variety...")
+                if current_combo >= min(total_combos, 10):
+                    break
         
-        if len(all_results) >= target_count:
+        unique_so_far = len(deduplicate_results(all_results))
+        if unique_so_far >= search_target and current_combo >= min(total_combos, 10):
             break
     
     unique_results = deduplicate_results(all_results)
-    final_results = unique_results[:target_count]
+    
+    if progress_callback:
+        progress_callback(f"Deduplication: {len(all_results)} raw -> {len(unique_results)} unique")
+    
+    final_results = unique_results[:target_count * 2]
     
     if enrich_google_maps and final_results:
         if progress_callback:
