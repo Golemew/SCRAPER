@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "cool-games-sheets-111",
+  "private_key_id": "2d3ef371b1ac94c334550fd568fbd88d36836157",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC+Bkoen2A/iJ+0\nuIfrgXAfKVHbjnKKJP5dYYITfw1NbIaE3MncMzfzGeyxMM4fhip1rhV8P5ZCjhSm\nBWtsQazdmNJwr7mnVEU0Kr/uwCGsZ8NRFGVfwbuU0+ww4OMedgcZUeh+XrDSQmx4\nX0kk1RBxFdtPQG+w3JuOhkcF8qrtLf74n1Fhtv0uy71SVA+szlRtXCj/oHK8QjM+\nqVkvP/nNpC0niaA0lFW3wwra7Pkv+RQhOgmWrjtmLYUBPYrY93dnBttb2814UQWk\nJR8ojuL/wvpsWHKRseXhDRRPbTdLGoaR+DhbtjcxZNwu6QPWhb6bNAtm5blduY3r\n5af2qRNzAgMBAAECggEAFF1ZMSn0ZyqtrvD9xAv1p6lGeAiulsZ7KifKiGtb0hnY\n2sFMstgcXWXAW4b2+CLpRv5WmB+6azyN0vMOvaXWMFNx7hivBVM/LWWNdzlJApCG\nOpi8eoQpJbyGegCH5ppQjXKdP3nHamkq9cWEcbmRzwTAIaCut54U37PdRbJphgxx\n+Ow/SZmNYsAG64VNdPQVb7kfxyGgnMN3LjEM+56lzKHQRS5Y5vdtSzRcgwE2x/F/\nkUVuIH36xIssZQH3wFp7qLiL8t4EeDatHWnp7gNet7zC46wTr8s1Ctw5jOatxm0m\n1LyMp1Q2Ww6LGeIBi6LHy2uvliTdiSjUpR2+yJ/AJQKBgQDte7Y/AHF5TT2Uuj8e\ncz5OC4/eDB9K7b6eClg1iKmyHRqLD5fNwesuFV9LCpo5kJHCUy5AWzgJNrcZQiVG\nzs0aIlnCGMKkU0+evORiLIbFBRmfOHJJoa+qz5elFyTYzMBDTeqQWX16pkNcHO9W\nvEDLvtsFzYjPINR/w4N+VjLg9QKBgQDM10cjoD4+fUAraskls8Gw19YK+Uj/MC0q\nBSlinDsRt3DL9JpcCBuvv6Jlt3BDCLaF4Xk1ucpPnf8bbKJAo2OIw0ZFCmKAjyh2\noLkP8fqkCO6fgr1XlC3dwZIkL1N6ytyhtZ1hAqVLFgFmr6ZpMV28kAGB5YZn29FJ\n76eMC0ZBxwKBgDsFpCXEVm9vYv6zyzwmKDX9aaQmHyDgNZ/RslqbvJEn6pDlLzVU\nHL83UJe16t6jr5Y8ViJoiWTA1IDSj7EpdJAqOWSkArwUeJVbHOfJaTVOLzADN2RV\navNo5KeDOQUo3h/cHZACrcztxY//IPzNjM0WghjPHFFeN3IJhYTAp6SBAoGBAMFd\nIrldpgRFJdMWXcTqWBgA1vvK8H58UtYMw1Fj21rRCHhvcVsZCFGyG7HbJO0Sh4IA\nIvR1aqYXpl6UAOH1mpragzXfJLbo7LB27dtAeHJqQB9xQh0vMtDXzoW76xjJ8NXx\n5BtUbQZhQndVrkg0oqDCa7ncGjFmTr11rnrDldG3AoGAE+QW2+jNVOqRH47+5QYs\naVFVjQMIbMXsJeI1qhAMoGzlfkSu6qYKwtqdGjxPN15sRAXZD5i8izWxvIP7em71\naiw3MGmn4YRFQHzFyWYTPlRsm0BMOSY+ZhpJoz6f6RCmBrjN0RRZK5nxnso5beo8\ndrl0GTJJPvw9QNFtOevLaBo=\n-----END PRIVATE KEY-----\n",
+  "client_email": "sheets-bot@cool-games-sheets-111.iam.gserviceaccount.com",
+  "client_id": "117884064931171359951",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/sheets-bot%40cool-games-sheets-111.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}
