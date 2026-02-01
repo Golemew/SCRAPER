@@ -73,6 +73,96 @@ EMAIL_PATTERN = re.compile(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
 FAKE_DOMAINS = ['localsearch.com', 'local.com', 'yext.com', 'yellowpages.com', 'superpages.com']
 
 
+class SourceStats:
+    """Track statistics for each source during a search session."""
+    
+    def __init__(self):
+        self.stats = {}
+        self.disabled_sources = set()
+        self.failure_threshold = 3
+        self.zero_results_threshold = 5
+    
+    def init_source(self, source_key: str, source_name: str):
+        if source_key not in self.stats:
+            self.stats[source_key] = {
+                'name': source_name,
+                'found': 0,
+                'errors': 0,
+                'captcha': 0,
+                'timeout': 0,
+                'blocked': 0,
+                'zero_results': 0,
+                'searches': 0,
+                'status': 'active'
+            }
+    
+    def record_success(self, source_key: str, count: int):
+        if source_key in self.stats:
+            self.stats[source_key]['found'] += count
+            self.stats[source_key]['searches'] += 1
+            if count > 0:
+                self.stats[source_key]['zero_results'] = 0
+            else:
+                self.stats[source_key]['zero_results'] += 1
+                self._check_disable(source_key)
+    
+    def record_error(self, source_key: str, error_type: str = 'error'):
+        if source_key in self.stats:
+            self.stats[source_key]['searches'] += 1
+            if error_type == 'captcha':
+                self.stats[source_key]['captcha'] += 1
+            elif error_type == 'timeout':
+                self.stats[source_key]['timeout'] += 1
+            elif error_type == 'blocked':
+                self.stats[source_key]['blocked'] += 1
+            else:
+                self.stats[source_key]['errors'] += 1
+            self._check_disable(source_key)
+    
+    def _check_disable(self, source_key: str):
+        s = self.stats.get(source_key, {})
+        total_fails = s.get('errors', 0) + s.get('captcha', 0) + s.get('timeout', 0) + s.get('blocked', 0)
+        if total_fails >= self.failure_threshold:
+            self.disable_source(source_key, 'too many failures')
+        elif s.get('zero_results', 0) >= self.zero_results_threshold:
+            self.disable_source(source_key, 'no results')
+    
+    def disable_source(self, source_key: str, reason: str = ''):
+        self.disabled_sources.add(source_key)
+        if source_key in self.stats:
+            self.stats[source_key]['status'] = f'disabled ({reason})'
+    
+    def is_disabled(self, source_key: str) -> bool:
+        return source_key in self.disabled_sources
+    
+    def get_stats(self) -> dict:
+        return self.stats.copy()
+    
+    def get_summary(self) -> str:
+        lines = []
+        for key, s in self.stats.items():
+            status_icon = "🟢" if s['status'] == 'active' else "🔴"
+            line = f"{status_icon} {s['name']}: {s['found']} found"
+            issues = []
+            if s['errors'] > 0:
+                issues.append(f"{s['errors']} errors")
+            if s['captcha'] > 0:
+                issues.append(f"{s['captcha']} captcha")
+            if s['timeout'] > 0:
+                issues.append(f"{s['timeout']} timeout")
+            if s['blocked'] > 0:
+                issues.append(f"{s['blocked']} blocked")
+            if issues:
+                line += f" | {', '.join(issues)}"
+            if s['status'] != 'active':
+                line += f" | {s['status']}"
+            lines.append(line)
+        return "\n".join(lines)
+
+
+source_stats = SourceStats()
+
+
 def get_random_headers():
     return {
         'User-Agent': random.choice(USER_AGENTS),
@@ -572,40 +662,75 @@ def search_free_sources(
     enabled_sources: list = None,
     results_per_source: int = 20,
     extract_details: bool = False,
-    progress_callback = None
+    progress_callback = None,
+    stats_tracker: SourceStats = None
 ) -> list:
     """Search enabled free sources for businesses."""
     
     all_results = []
+    tracker = stats_tracker or source_stats
     
     sources_to_search = []
     if enabled_sources:
         for source_key in enabled_sources:
-            if source_key in FREE_SOURCES:
+            if source_key in FREE_SOURCES and not tracker.is_disabled(source_key):
                 sources_to_search.append((source_key, FREE_SOURCES[source_key]))
     else:
-        sources_to_search = [(k, v) for k, v in FREE_SOURCES.items() if v.get('enabled', True)]
+        sources_to_search = [(k, v) for k, v in FREE_SOURCES.items() 
+                             if v.get('enabled', True) and not tracker.is_disabled(k)]
     
     total_sources = len(sources_to_search)
     
     for idx, (source_key, source) in enumerate(sources_to_search):
+        tracker.init_source(source_key, source['name'])
+        
+        if tracker.is_disabled(source_key):
+            continue
+        
         if progress_callback:
             progress_callback(f"Searching {source['name']}... ({idx+1}/{total_sources})")
         
         try:
             results = search_source(source_key, business_type, location, results_per_source)
+            tracker.record_success(source_key, len(results))
             
             for result in results:
                 result['business_type'] = business_type
                 result['location'] = location
                 all_results.append(result)
                 
+        except requests.exceptions.Timeout:
+            tracker.record_error(source_key, 'timeout')
+            print(f"Timeout searching {source['name']}")
         except Exception as e:
+            error_str = str(e).lower()
+            if '403' in error_str or 'forbidden' in error_str:
+                tracker.record_error(source_key, 'blocked')
+            elif 'captcha' in error_str:
+                tracker.record_error(source_key, 'captcha')
+            else:
+                tracker.record_error(source_key, 'error')
             print(f"Error searching {source['name']}: {e}")
         
         time.sleep(random.uniform(1.5, 3.0))
     
     return all_results
+
+
+def reset_source_stats():
+    """Reset the global source stats tracker."""
+    global source_stats
+    source_stats = SourceStats()
+
+
+def get_source_stats() -> dict:
+    """Get the current source statistics."""
+    return source_stats.get_stats()
+
+
+def get_source_summary() -> str:
+    """Get a formatted summary of source statistics."""
+    return source_stats.get_summary()
 
 
 def deduplicate_results(results: list) -> list:

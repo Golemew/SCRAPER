@@ -4,11 +4,11 @@ import datetime
 import os
 from places_client import search_places, get_place_details
 from filters import should_keep_business, check_phone_required, is_chain_or_franchise
-from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers
+from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers, SHEET_GOOGLE_MODE, SHEET_FREE_MODE
 from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS, CHAIN_FRANCHISES
 from email_extractor import extract_email_from_website, extract_website_from_facebook
 from facebook_search import search_facebook_pages
-from free_search import FREE_SOURCES, search_all_free_sources, get_source_options
+from free_search import FREE_SOURCES, search_all_free_sources, get_source_options, reset_source_stats, get_source_stats, get_source_summary
 
 st.set_page_config(
     page_title="Google Places Business Scraper",
@@ -361,23 +361,28 @@ if start_scraping:
     elif search_mode in ["Free Mode (25+ Sources)", "Both"] and not selected_free_sources:
         st.error("❌ Please select at least one free source to search")
     else:
-        with st.spinner("🔄 Initializing..."):
-            initialize_sheet_headers()
-            existing_rows = get_existing_rows()
-            lookup = set()
+        with st.spinner("🔄 Initializing sheets..."):
+            if search_mode in ["Google Places API (Paid)", "Both"]:
+                initialize_sheet_headers(sheet_name=SHEET_GOOGLE_MODE)
+            if search_mode in ["Free Mode (25+ Sources)", "Both"]:
+                initialize_sheet_headers(sheet_name=SHEET_FREE_MODE)
             
+            lookup = set()
             initial_saved_count = 0
             existing_fb_urls = set()
-            for row in existing_rows[1:]:
-                try:
-                    name = row[0].strip().lower()
-                    phone = row[1].strip().lower() if len(row) > 1 else ""
-                    lookup.add((name, phone))
-                    initial_saved_count += 1
-                    if len(row) > 4 and row[4]:
-                        existing_fb_urls.add(row[4].strip().lower())
-                except:
-                    continue
+            
+            for sheet_name in [SHEET_GOOGLE_MODE, SHEET_FREE_MODE]:
+                existing_rows = get_existing_rows(sheet_name=sheet_name)
+                for row in existing_rows[1:]:
+                    try:
+                        name = row[0].strip().lower()
+                        phone = row[1].strip().lower() if len(row) > 1 else ""
+                        lookup.add((name, phone))
+                        initial_saved_count += 1
+                        if len(row) > 4 and row[4]:
+                            existing_fb_urls.add(row[4].strip().lower())
+                    except:
+                        continue
             
             st.session_state['total_saved_to_date'] = initial_saved_count
             st.session_state['existing_fb_urls'] = existing_fb_urls
@@ -550,7 +555,7 @@ if start_scraping:
 
                             if len(batch_rows) >= 25:
                                 status_text.markdown(f"💾 **Saving batch of 25 leads to Google Sheets...**")
-                                append_to_sheet(batch_rows)
+                                append_to_sheet(batch_rows, sheet_name=SHEET_GOOGLE_MODE)
                                 batch_rows = []
                 
                 if search_round > 1 and current_session_saved < 10 * search_round:
@@ -560,7 +565,7 @@ if start_scraping:
         # Save any remaining batch from Google Places
         if batch_rows:
             with st.spinner("💾 Saving Google Places leads..."):
-                append_to_sheet(batch_rows)
+                append_to_sheet(batch_rows, sheet_name=SHEET_GOOGLE_MODE)
                 batch_rows = []
         
         # ==================== FREE MODE SEARCH ====================
@@ -568,18 +573,33 @@ if start_scraping:
             st.markdown("---")
             st.markdown("## 🆓 Free Mode - Searching Public Directories...")
             
-            free_progress = st.progress(0)
-            free_status = st.empty()
+            reset_source_stats()
+            
+            col_status, col_dashboard = st.columns([1, 1])
+            
+            with col_status:
+                st.markdown("### Search Progress")
+                free_progress = st.progress(0)
+                free_status = st.empty()
+                running_indicator = st.empty()
+                running_indicator.markdown("🟢 **RUNNING**")
+            
+            with col_dashboard:
+                st.markdown("### Source Statistics")
+                source_dashboard = st.empty()
             
             remaining_target = target_count - current_session_saved
             if remaining_target <= 0:
                 free_status.markdown("✅ Target already reached from Google Places search")
+                running_indicator.markdown("🔴 **STOPPED** - Target reached")
             else:
                 def update_free_progress(msg):
                     free_status.markdown(msg)
+                    source_dashboard.markdown(f"```\n{get_source_summary()}\n```" if get_source_summary() else "Initializing...")
                 
                 def update_free_status(msg):
                     free_status.markdown(f"**{msg}**")
+                    source_dashboard.markdown(f"```\n{get_source_summary()}\n```" if get_source_summary() else "Initializing...")
                 
                 free_results = search_all_free_sources(
                     categories=selected_types,
@@ -687,18 +707,21 @@ if start_scraping:
                     lookup.add(key)
                     
                     if len(free_batch) >= 25:
-                        append_to_sheet(free_batch)
+                        append_to_sheet(free_batch, sheet_name=SHEET_FREE_MODE)
                         free_batch = []
+                        source_dashboard.markdown(f"```\n{get_source_summary()}\n```")
                 
                 if free_batch:
-                    append_to_sheet(free_batch)
+                    append_to_sheet(free_batch, sheet_name=SHEET_FREE_MODE)
                 
                 free_progress.progress(1.0)
+                running_indicator.markdown("🔴 **STOPPED** - Search complete")
+                source_dashboard.markdown(f"```\n{get_source_summary()}\n```")
                 free_status.markdown(f"✅ Free Mode complete! Found **{free_mode_found}** leads from {len(selected_free_sources)} sources")
         
         if batch_rows:
             with st.spinner("💾 Saving final leads..."):
-                append_to_sheet(batch_rows)
+                append_to_sheet(batch_rows, sheet_name=SHEET_GOOGLE_MODE)
         
         if search_facebook and current_session_saved > 0:
             st.markdown("---")
@@ -750,7 +773,7 @@ if start_scraping:
                      r["Category"], r["Address"], r["Google Maps URL"], str(r["Rating"]), str(r["Reviews"]), str(r["Photos"]), r["Timestamp"], r["Source"]]
                     for r in fb_results
                 ]
-                append_to_sheet(fb_sheet_rows)
+                append_to_sheet(fb_sheet_rows, sheet_name=SHEET_FREE_MODE)
                 final_results.extend(fb_results)
                 fb_status.markdown(f"✅ Found {len(fb_results)} Facebook pages!")
             else:
