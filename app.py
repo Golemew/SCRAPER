@@ -228,13 +228,13 @@ with st.sidebar:
     
     search_facebook = st.checkbox(
         "📘 Also Search Facebook Pages",
-        value=get_session_val("search_fb", False),
+        value=get_session_val("search_fb", True),
         help="Search Google for Facebook pages matching your business types and locations"
     )
     
     enrich_google_maps = st.checkbox(
         "🗺️ Look Up Google Maps URLs (Free Mode)",
-        value=get_session_val("enrich_maps", False),
+        value=get_session_val("enrich_maps", True),
         help="For Free Mode results, search for each business on Google Maps to add their Maps URL. Adds ~1 sec per business."
     )
     
@@ -313,7 +313,7 @@ with st.sidebar:
     
     exclude_chains = st.checkbox(
         "🏪 Exclude Chains & Franchises",
-        value=get_session_val("exclude_chains", False),
+        value=get_session_val("exclude_chains", True),
         help="Filter out known chain businesses and franchises (500+ brands like McDonald's, Starbucks, Walmart, etc.)"
     )
     
