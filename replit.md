@@ -89,6 +89,18 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+### February 7, 2026
+- **Massive Free Mode search optimization**:
+  - **Parallel search engine**: Uses ThreadPoolExecutor scaled to proxy count (100 proxies = 100 concurrent workers, min 3 without proxies). All source×category×location combinations fanned out across thread pool simultaneously.
+  - **Per-thread proxy assignment**: Each worker gets a dedicated proxy via round-robin assignment, preventing proxy reuse/throttling across concurrent threads.
+  - **Phone extraction from directory pages**: After finding businesses via DuckDuckGo site: searches, visits actual listing pages (Yelp, BBB, Manta, Angi, Thumbtack, etc.) to extract phone numbers via JSON-LD structured data, tel: links, and smart regex. Falls back to DuckDuckGo phone lookup search.
+  - **Early stopping**: threading.Event signals all workers to stop as soon as target count of qualified results (with phone) is reached. No more 3x overshoot.
+  - **Improved deduplication**: Uses name+location (normalized) instead of name+phone. Handles empty addresses with source_url hash fallback. Merges data from duplicate entries (phone, email, website).
+  - **Thread-safe SourceStats**: All stats tracking methods protected by threading.Lock. New fields: with_phone, pages_visited, phones_extracted.
+  - **Stricter phone extraction**: Prefers JSON-LD and tel: links. Regex fallback limited to main content area (excludes headers/footers/nav). Phone digit count validation (10-11 digits only).
+  - **Dashboard stats**: Shows phone extraction counts per source (e.g., "Yelp: 100 found (45+12 w/phone)").
+  - **Separate Google Sheets tabs**: "Google Places" tab for API results, "Free Mode" tab for free sources and Facebook search.
+
 ### January 26, 2026
 - **Added AND/OR filter logic selector**:
   - New radio button to choose how reviews and photos filters combine

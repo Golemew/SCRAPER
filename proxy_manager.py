@@ -106,6 +106,13 @@ class ProxyManager:
         """Reset all failed proxy markers."""
         self._failed_proxies.clear()
 
+    def get_proxy_by_index(self, index: int) -> Optional[Dict[str, str]]:
+        """Get a specific proxy by index (for dedicated thread assignment)."""
+        if not self._parsed_proxies:
+            return None
+        idx = index % len(self._parsed_proxies)
+        return self._parsed_proxies[idx]
+
 
 proxy_manager = ProxyManager()
 

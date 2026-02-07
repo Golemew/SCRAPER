@@ -371,13 +371,18 @@ if start_scraping:
             initial_saved_count = 0
             existing_fb_urls = set()
             
-            for sheet_name in [SHEET_GOOGLE_MODE, SHEET_FREE_MODE]:
-                existing_rows = get_existing_rows(sheet_name=sheet_name)
+            import re as _re
+            for sn in [SHEET_GOOGLE_MODE, SHEET_FREE_MODE]:
+                existing_rows = get_existing_rows(sheet_name=sn)
                 for row in existing_rows[1:]:
                     try:
                         name = row[0].strip().lower()
-                        phone = row[1].strip().lower() if len(row) > 1 else ""
-                        lookup.add((name, phone))
+                        address = row[6].strip().lower() if len(row) > 6 else ""
+                        addr_parts = _re.sub(r'[^a-z0-9\s]', '', address).split()
+                        addr_key = ' '.join(sorted(set(addr_parts)))[:50] if addr_parts else ''
+                        if not addr_key:
+                            addr_key = f"sheet:{sn}:{initial_saved_count}"
+                        lookup.add((name, addr_key))
                         initial_saved_count += 1
                         if len(row) > 4 and row[4]:
                             existing_fb_urls.add(row[4].strip().lower())
@@ -456,7 +461,10 @@ if start_scraping:
                             website = details.get("website")
                             url = details.get("maps_url")
                             
-                            key = (name.lower(), phone.lower())
+                            import re as _re
+                            addr_raw = address.lower().strip()
+                            addr_key = ' '.join(sorted(set(_re.sub(r'[^a-z0-9\s]', '', addr_raw).split())))[:50]
+                            key = (name.lower(), addr_key)
                             if key in lookup:
                                 businesses_duplicates += 1
                                 continue
@@ -621,7 +629,16 @@ if start_scraping:
                     email = fr.get('email', '')
                     website = fr.get('website', '')
                     
-                    key = (name.lower(), phone.lower() if phone else '')
+                    address_raw = (fr.get('address', '') or fr.get('location', '')).lower().strip()
+                    addr_parts = _re.sub(r'[^a-z0-9\s]', '', address_raw).split()
+                    addr_key = ' '.join(sorted(set(addr_parts)))[:50] if addr_parts else ''
+                    if not addr_key:
+                        source_url = fr.get('source_url', '')
+                        if source_url:
+                            addr_key = f"url:{hash(source_url) % 100000}"
+                        else:
+                            addr_key = f"src:{fr.get('source', 'unknown')}"
+                    key = (name.lower(), addr_key)
                     if key in lookup and key[0]:
                         businesses_duplicates += 1
                         continue
