@@ -211,7 +211,7 @@ with st.sidebar:
     target_count = st.number_input(
         "Number of qualified businesses to save:",
         min_value=10,
-        max_value=5000,
+        max_value=25000,
         value=get_session_val("target", 1000),
         step=50,
         help="The scraper will keep searching until it SAVES this many businesses"
