@@ -2,10 +2,16 @@ import streamlit as st
 import pandas as pd
 import datetime
 import os
+import json
+from persistent_config import (
+    is_configured, save_service_account_json, save_app_config,
+    get_service_account_path, get_spreadsheet_id, get_places_api_key,
+    load_app_config, delete_service_account, delete_app_config
+)
 from places_client import search_places, get_place_details
 from filters import should_keep_business, check_phone_required, is_chain_or_franchise
 from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers, SHEET_GOOGLE_MODE, SHEET_FREE_MODE
-from config import GOOGLE_PLACE_TYPES, GOOGLE_PLACES_API_KEY, GOOGLE_SHEETS_SPREADSHEET_ID, LOCATIONS, CHAIN_FRANCHISES
+from config import GOOGLE_PLACE_TYPES, LOCATIONS, CHAIN_FRANCHISES
 from email_extractor import extract_email_from_website, extract_website_from_facebook
 from facebook_search import search_facebook_pages
 from free_search import FREE_SOURCES, search_all_free_sources, get_source_options, reset_source_stats, get_source_stats, get_source_summary
@@ -45,12 +51,86 @@ custom_css = """
 
 st.markdown(custom_css, unsafe_allow_html=True)
 
-if not GOOGLE_PLACES_API_KEY or not GOOGLE_SHEETS_SPREADSHEET_ID:
-    st.warning("""
-    ⚠️ **API Configuration Needed** - Add `GOOGLE_PLACES_API_KEY` and `GOOGLE_SHEETS_SPREADSHEET_ID` to Replit Secrets, 
-    then share your Google Sheet with: `maps-scarper@maps-scrapper-479109.iam.gserviceaccount.com`
-    """)
-    st.info("👇 You can still explore the interface below - scraping will be enabled once you add your API keys.")
+GOOGLE_PLACES_API_KEY = get_places_api_key()
+GOOGLE_SHEETS_SPREADSHEET_ID = get_spreadsheet_id()
+
+def show_setup_page():
+    st.markdown("""
+<div class='main-header'>
+    <h1>🔧 Initial Setup</h1>
+    <p style='font-size: 1.1rem; margin-top: 0.5rem;'>Configure your credentials once - they'll be saved permanently</p>
+</div>
+""", unsafe_allow_html=True)
+
+    st.markdown("### Step 1: Google Service Account JSON")
+    st.markdown("Paste the entire contents of your `service_account.json` file below. This is the JSON key file you downloaded from Google Cloud Console.")
+
+    sa_json_input = st.text_area(
+        "Service Account JSON",
+        height=200,
+        placeholder='{\n  "type": "service_account",\n  "project_id": "your-project",\n  ...\n}',
+        key="setup_sa_json"
+    )
+
+    st.markdown("### Step 2: Google Sheets Spreadsheet ID")
+    st.markdown("Find this in your Google Sheets URL: `https://docs.google.com/spreadsheets/d/`**SPREADSHEET_ID**`/edit`")
+
+    spreadsheet_id_input = st.text_input(
+        "Spreadsheet ID",
+        placeholder="e.g. 1z1UkmYbqdK0pO8pWldZPyF5ijF-OE_uuTO3Y2m8dMVc",
+        key="setup_spreadsheet_id"
+    )
+
+    st.markdown("### Step 3: Google Places API Key (Optional)")
+    st.markdown("Required only for Google Places (Paid) mode. Free Mode works without it.")
+
+    api_key_input = st.text_input(
+        "Google Places API Key",
+        type="password",
+        placeholder="AIza...",
+        key="setup_api_key"
+    )
+
+    if st.button("Save Configuration", type="primary", use_container_width=True):
+        errors = []
+        if not sa_json_input.strip():
+            errors.append("Service Account JSON is required")
+        if not spreadsheet_id_input.strip():
+            errors.append("Spreadsheet ID is required")
+
+        if errors:
+            for e in errors:
+                st.error(e)
+        else:
+            sa_ok = save_service_account_json(sa_json_input.strip())
+            if not sa_ok:
+                st.error("Invalid Service Account JSON. Make sure you paste the complete JSON content with 'type' and 'project_id' fields.")
+                return
+
+            config_ok = save_app_config(spreadsheet_id_input.strip(), api_key_input.strip())
+            if not config_ok:
+                st.error("Failed to save configuration. Please try again.")
+                return
+
+            st.success("Configuration saved successfully! The app will now reload.")
+            st.balloons()
+            st.rerun()
+
+    st.markdown("---")
+    st.markdown("##### How to get these credentials:")
+    with st.expander("Google Service Account Setup", expanded=False):
+        st.markdown("""
+1. Go to [Google Cloud Console](https://console.cloud.google.com)
+2. Create or select a project
+3. Enable **Google Sheets API** and **Google Places API**
+4. Go to **IAM & Admin > Service Accounts**
+5. Create a service account and download the JSON key
+6. Share your Google Sheet with the service account email
+""")
+
+if not is_configured():
+    show_setup_page()
+    st.stop()
 
 st.markdown("""
 <div class='main-header'>
@@ -62,24 +142,19 @@ st.markdown("""
 with st.sidebar:
     st.markdown("# ⚙️ Search Configuration")
     
-    with st.expander("🔑 API Status", expanded=False):
+    with st.expander("🔑 Credentials", expanded=False):
         api_key_set = bool(GOOGLE_PLACES_API_KEY)
         sheet_id_set = bool(GOOGLE_SHEETS_SPREADSHEET_ID)
-        service_account_set = os.path.exists("service_account.json") or bool(os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON"))
+        sa_set = get_service_account_path() is not None
         
-        st.markdown(f"**Google Places API Key:** {'✅ Configured' if api_key_set else '❌ Not set'}")
-        if api_key_set and GOOGLE_PLACES_API_KEY:
-            st.caption(f"Key: {GOOGLE_PLACES_API_KEY[:8]}...{GOOGLE_PLACES_API_KEY[-4:]}")
-        
+        st.markdown(f"**Google Places API Key:** {'✅ Configured' if api_key_set else '⚠️ Not set (Free Mode only)'}")
         st.markdown(f"**Google Sheets ID:** {'✅ Configured' if sheet_id_set else '❌ Not set'}")
-        if sheet_id_set and GOOGLE_SHEETS_SPREADSHEET_ID:
-            st.caption(f"ID: {GOOGLE_SHEETS_SPREADSHEET_ID[:8]}...")
+        st.markdown(f"**Service Account:** {'✅ Configured' if sa_set else '❌ Not set'}")
         
-        st.markdown(f"**Service Account:** {'✅ Configured' if service_account_set else '❌ Not set'}")
-        
-        st.markdown("---")
-        st.caption("To change API keys, update environment variables:")
-        st.code("GOOGLE_PLACES_API_KEY\nGOOGLE_SHEETS_SPREADSHEET_ID\nGOOGLE_SERVICE_ACCOUNT_JSON", language="text")
+        if st.button("Reconfigure Credentials", key="reconfig_btn"):
+            delete_service_account()
+            delete_app_config()
+            st.rerun()
     
     # Load filters from session state if available
     def get_session_val(key, default):

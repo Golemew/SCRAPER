@@ -1,18 +1,29 @@
 from googleapiclient.discovery import build
 from google.oauth2.service_account import Credentials
-from config import GOOGLE_SHEETS_SPREADSHEET_ID, GOOGLE_SHEETS_RANGE
+from persistent_config import get_service_account_path, get_spreadsheet_id
 import os
 import json
 
-SERVICE_ACCOUNT_FILE = "service_account.json"
+GOOGLE_SHEETS_RANGE = "Sheet1!A:M"
 
 SHEET_GOOGLE_MODE = "Google Places"
 SHEET_FREE_MODE = "Free Mode"
 
 
+def _get_spreadsheet_id():
+    return get_spreadsheet_id()
+
+
 def get_sheets_service():
+    sa_path = get_service_account_path()
+    if sa_path:
+        creds = Credentials.from_service_account_file(
+            sa_path,
+            scopes=["https://www.googleapis.com/auth/spreadsheets"]
+        )
+        return build("sheets", "v4", credentials=creds)
+
     service_account_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
-    
     if service_account_json:
         try:
             service_account_info = json.loads(service_account_json)
@@ -23,18 +34,9 @@ def get_sheets_service():
             return build("sheets", "v4", credentials=creds)
         except json.JSONDecodeError as e:
             raise ValueError(f"Invalid GOOGLE_SERVICE_ACCOUNT_JSON format: {e}")
-    
-    if os.path.exists(SERVICE_ACCOUNT_FILE):
-        creds = Credentials.from_service_account_file(
-            SERVICE_ACCOUNT_FILE,
-            scopes=["https://www.googleapis.com/auth/spreadsheets"]
-        )
-        return build("sheets", "v4", credentials=creds)
-    
+
     raise FileNotFoundError(
-        "No service account credentials found. Either:\n"
-        "1. Set GOOGLE_SERVICE_ACCOUNT_JSON environment variable with JSON content, or\n"
-        "2. Upload service_account.json file to the project root."
+        "No service account credentials found. Go to the Setup page to configure."
     )
 
 
@@ -42,7 +44,7 @@ def ensure_sheet_exists(sheet_name: str):
     """Create a sheet tab if it doesn't exist."""
     try:
         service = get_sheets_service()
-        spreadsheet = service.spreadsheets().get(spreadsheetId=GOOGLE_SHEETS_SPREADSHEET_ID).execute()
+        spreadsheet = service.spreadsheets().get(spreadsheetId=_get_spreadsheet_id()).execute()
         existing_sheets = [s['properties']['title'] for s in spreadsheet.get('sheets', [])]
         
         if sheet_name not in existing_sheets:
@@ -54,7 +56,7 @@ def ensure_sheet_exists(sheet_name: str):
                 }]
             }
             service.spreadsheets().batchUpdate(
-                spreadsheetId=GOOGLE_SHEETS_SPREADSHEET_ID,
+                spreadsheetId=_get_spreadsheet_id(),
                 body=body
             ).execute()
             print(f"Created sheet: {sheet_name}")
@@ -71,7 +73,7 @@ def get_existing_rows(sheet_name: str = None):
         service = get_sheets_service()
         range_name = f"'{sheet_name}'!A:M" if sheet_name else GOOGLE_SHEETS_RANGE
         result = service.spreadsheets().values().get(
-            spreadsheetId=GOOGLE_SHEETS_SPREADSHEET_ID,
+            spreadsheetId=_get_spreadsheet_id(),
             range=range_name
         ).execute()
 
@@ -96,7 +98,7 @@ def append_to_sheet(rows, sheet_name: str = None):
         range_name = f"'{sheet_name}'!A:M" if sheet_name else GOOGLE_SHEETS_RANGE
         body = {"values": rows}
         service.spreadsheets().values().append(
-            spreadsheetId=GOOGLE_SHEETS_SPREADSHEET_ID,
+            spreadsheetId=_get_spreadsheet_id(),
             range=range_name,
             valueInputOption="RAW",
             body=body
@@ -121,7 +123,7 @@ def initialize_sheet_headers(sheet_name: str = None, include_email=False, includ
             range_name = f"'{sheet_name}'!A1:M1" if sheet_name else GOOGLE_SHEETS_RANGE
             body = {"values": [headers]}
             service.spreadsheets().values().update(
-                spreadsheetId=GOOGLE_SHEETS_SPREADSHEET_ID,
+                spreadsheetId=_get_spreadsheet_id(),
                 range=range_name,
                 valueInputOption="RAW",
                 body=body

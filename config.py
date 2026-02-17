@@ -1,10 +1,11 @@
 import os
 from dotenv import load_dotenv
+from persistent_config import get_spreadsheet_id, get_places_api_key
 
 load_dotenv()
 
-GOOGLE_PLACES_API_KEY = os.getenv("GOOGLE_PLACES_API_KEY")
-GOOGLE_SHEETS_SPREADSHEET_ID = "1z1UkmYbqdK0pO8pWldZPyF5ijF-OE_uuTO3Y2m8dMVc"
+GOOGLE_PLACES_API_KEY = get_places_api_key()
+GOOGLE_SHEETS_SPREADSHEET_ID = get_spreadsheet_id()
 GOOGLE_SHEETS_RANGE = "Sheet1!A:M"
 
 CHAIN_FRANCHISES = [

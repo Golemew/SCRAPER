@@ -1,5 +1,6 @@
 # Sensitive files - DO NOT COMMIT
 service_account.json
+data/
 .env
 
 # Python
