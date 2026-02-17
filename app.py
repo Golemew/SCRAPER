@@ -6,7 +6,7 @@ import json
 from persistent_config import (
     is_configured, save_service_account_json, save_app_config,
     get_service_account_path, get_spreadsheet_id, get_places_api_key,
-    load_app_config, delete_service_account, delete_app_config
+    has_service_account, load_app_config, delete_service_account, delete_app_config
 )
 from places_client import search_places, get_place_details
 from filters import should_keep_business, check_phone_required, is_chain_or_franchise
@@ -127,6 +127,16 @@ def show_setup_page():
 5. Create a service account and download the JSON key
 6. Share your Google Sheet with the service account email
 """)
+    with st.expander("Railway / Server Deployment", expanded=False):
+        st.markdown("""
+If you're deploying on **Railway** or another hosting platform, you can set these as **environment variables** instead of pasting them here:
+
+- `GOOGLE_SERVICE_ACCOUNT_JSON` - paste the entire service account JSON content
+- `GOOGLE_SHEETS_SPREADSHEET_ID` - your spreadsheet ID
+- `GOOGLE_PLACES_API_KEY` - your Places API key (optional, for paid mode)
+
+Set these in Railway's **Variables** tab and the app will use them automatically without needing this setup page.
+""")
 
 if not is_configured():
     show_setup_page()
@@ -145,7 +155,7 @@ with st.sidebar:
     with st.expander("🔑 Credentials", expanded=False):
         api_key_set = bool(GOOGLE_PLACES_API_KEY)
         sheet_id_set = bool(GOOGLE_SHEETS_SPREADSHEET_ID)
-        sa_set = get_service_account_path() is not None
+        sa_set = has_service_account()
         
         st.markdown(f"**Google Places API Key:** {'✅ Configured' if api_key_set else '⚠️ Not set (Free Mode only)'}")
         st.markdown(f"**Google Sheets ID:** {'✅ Configured' if sheet_id_set else '❌ Not set'}")
@@ -266,7 +276,8 @@ with st.sidebar:
                     key=f"cities_{state}",
                     label_visibility="collapsed"
                 )
-                curated_areas.extend(selected)
+                for city in selected:
+                    curated_areas.append(f"{city}, {state}")
     else:
         selected_cities = st.multiselect(
             "Select Cities:",

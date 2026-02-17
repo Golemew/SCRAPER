@@ -65,10 +65,16 @@ Preferred communication style: Simple, everyday language.
   - Batch saves every 25 leads for data safety
 
 ### Authentication & Authorization
-- **Google Places API**: API key-based authentication stored in environment variables
-- **Google Sheets API**: Service account credentials via JSON key file (`service_account.json`)
+- **Credential Priority** (env vars first, then local files):
+  1. Environment variables: `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_PLACES_API_KEY`
+  2. Local `data/` directory: `data/service_account.json`, `data/app_config.json`
+  3. Setup page: Users paste credentials via UI, saved to `data/` directory
+- **persistent_config.py**: Centralized credential management module
+- **Google Places API**: API key-based authentication
+- **Google Sheets API**: Service account credentials (JSON key file or env var)
   - OAuth 2.0 scopes: `https://www.googleapis.com/auth/spreadsheets`
   - Spreadsheet must be shared with service account email
+- **Railway/Server Deployment**: Set env vars in Railway's Variables tab; no data/ directory needed
 
 ### Business Logic
 - **Filtering Criteria**: Fully configurable via sidebar:
@@ -88,6 +94,19 @@ Preferred communication style: Simple, everyday language.
 - **Batch Saving**: Saves every 25 leads to prevent data loss during long scraping sessions
 
 ## Recent Changes
+
+### February 17, 2026
+- **Fixed credential management for Railway deployment**:
+  - New `persistent_config.py` module handles all credential loading
+  - Priority: env vars first (`GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_SHEETS_SPREADSHEET_ID`, `GOOGLE_PLACES_API_KEY`), then `data/` directory files, then setup page
+  - Setup page: paste service account JSON and spreadsheet ID once, saved permanently to `data/` directory
+  - Railway/server deployments use env vars (no `data/` directory needed)
+  - Removed hardcoded spreadsheet ID from config.py
+  - `data/` and `service_account.json` added to `.gitignore`
+
+- **Fixed US location search returning non-US results**:
+  - City selections from US states now include state name (e.g., "Birmingham, Alabama" instead of just "Birmingham")
+  - Prevents searches from returning UK or other international results
 
 ### February 7, 2026
 - **Massive Free Mode search optimization**:

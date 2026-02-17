@@ -29,6 +29,29 @@ def get_service_account_path() -> str | None:
     return None
 
 
+def get_service_account_info() -> dict | None:
+    env_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "")
+    if env_json:
+        try:
+            return json.loads(env_json)
+        except json.JSONDecodeError:
+            pass
+
+    sa_path = get_service_account_path()
+    if sa_path:
+        try:
+            with open(sa_path, "r") as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    return None
+
+
+def has_service_account() -> bool:
+    return get_service_account_info() is not None
+
+
 def save_app_config(spreadsheet_id: str, places_api_key: str = "") -> bool:
     ensure_data_dir()
     try:
@@ -55,19 +78,23 @@ def load_app_config() -> dict:
 
 
 def get_spreadsheet_id() -> str:
+    env_val = os.getenv("GOOGLE_SHEETS_SPREADSHEET_ID", "")
+    if env_val:
+        return env_val
     config = load_app_config()
-    return config.get("spreadsheet_id", "") or os.getenv("GOOGLE_SHEETS_SPREADSHEET_ID", "")
+    return config.get("spreadsheet_id", "")
 
 
 def get_places_api_key() -> str:
+    env_val = os.getenv("GOOGLE_PLACES_API_KEY", "")
+    if env_val:
+        return env_val
     config = load_app_config()
-    return config.get("places_api_key", "") or os.getenv("GOOGLE_PLACES_API_KEY", "")
+    return config.get("places_api_key", "")
 
 
 def is_configured() -> bool:
-    has_service_account = get_service_account_path() is not None
-    has_spreadsheet_id = bool(get_spreadsheet_id())
-    return has_service_account and has_spreadsheet_id
+    return has_service_account() and bool(get_spreadsheet_id())
 
 
 def delete_service_account():
