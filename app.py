@@ -10,7 +10,7 @@ from persistent_config import (
 )
 from places_client import search_places, get_place_details
 from filters import should_keep_business, check_phone_required, is_chain_or_franchise
-from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers, SHEET_GOOGLE_MODE, SHEET_FREE_MODE
+from sheets_client import append_to_sheet, get_existing_rows, initialize_sheet_headers, update_rows_batch, SHEET_GOOGLE_MODE, SHEET_FREE_MODE
 from config import GOOGLE_PLACE_TYPES, LOCATIONS, CHAIN_FRANCHISES
 from email_extractor import extract_email_from_website, extract_website_from_facebook
 from facebook_search import search_facebook_pages
@@ -708,7 +708,11 @@ if start_scraping:
                     enrich_google_maps=enrich_google_maps
                 )
                 
+                existing_free_rows = get_existing_rows(sheet_name=SHEET_FREE_MODE)
+                sheet_next_row = len(existing_free_rows) + 1
+
                 free_batch = []
+                saved_rows_info = []
                 for fr in free_results:
                     name = fr.get('name', '').strip()
                     phone = fr.get('phone', '').strip()
@@ -748,32 +752,6 @@ if start_scraping:
                     if 'facebook' in source_name_lower and source_url:
                         facebook_url = source_url
                     
-                    if extract_emails:
-                        if website and 'facebook.com' not in website.lower() and 'instagram.com' not in website.lower():
-                            free_status.markdown(f"📧 Extracting email from {website[:50]}...")
-                            extracted_email, fb_url = extract_email_from_website(website, proxy_string=proxy_text)
-                            if extracted_email:
-                                email = extracted_email
-                                emails_found += 1
-                            if fb_url and not facebook_url:
-                                facebook_url = fb_url
-                        
-                        if facebook_url and (not website or not email):
-                            free_status.markdown(f"🔍 Extracting data from Facebook page...")
-                            fb_website, fb_email = extract_website_from_facebook(facebook_url, proxy_string=proxy_text)
-                            if fb_website and not website:
-                                website = fb_website
-                            if fb_email and not email:
-                                email = fb_email
-                                emails_found += 1
-                        
-                        if website and not email and 'facebook.com' not in website.lower():
-                            free_status.markdown(f"📧 Extracting email from {website[:50]}...")
-                            extracted_email, _ = extract_email_from_website(website, proxy_string=proxy_text)
-                            if extracted_email:
-                                email = extracted_email
-                                emails_found += 1
-                    
                     source_name = fr.get('source', 'Free Mode')
                     category_with_source = fr.get('business_type', '') + f" (via {source_name})"
                     google_maps_url = fr.get('google_maps_url', '')
@@ -805,22 +783,97 @@ if start_scraping:
                     ]
                     
                     free_batch.append(sheet_row)
+                    saved_rows_info.append({
+                        'row_num': sheet_next_row + free_mode_found,
+                        'row_data': row_data,
+                        'website': website,
+                        'facebook_url': facebook_url,
+                        'source_name': source_name,
+                    })
                     current_session_saved += 1
                     free_mode_found += 1
                     lookup.add(key)
                     
                     if len(free_batch) >= 25:
+                        free_status.markdown(f"Saving {len(free_batch)} leads to Google Sheets...")
                         append_to_sheet(free_batch, sheet_name=SHEET_FREE_MODE)
                         free_batch = []
                         source_dashboard.markdown(f"```\n{get_source_summary()}\n```")
                 
                 if free_batch:
+                    free_status.markdown(f"Saving final {len(free_batch)} leads to Google Sheets...")
                     append_to_sheet(free_batch, sheet_name=SHEET_FREE_MODE)
+                    free_batch = []
                 
-                free_progress.progress(1.0)
-                running_indicator.markdown("🔴 **STOPPED** - Search complete")
+                free_progress.progress(0.8)
                 source_dashboard.markdown(f"```\n{get_source_summary()}\n```")
-                free_status.markdown(f"✅ Free Mode complete! Found **{free_mode_found}** leads from {len(selected_free_sources)} sources")
+                free_status.markdown(f"Saved **{free_mode_found}** leads. Starting email/Facebook enrichment...")
+
+                if extract_emails and saved_rows_info:
+                    enrich_updates = []
+                    for idx, info in enumerate(saved_rows_info):
+                        website = info['website']
+                        facebook_url = info['facebook_url']
+                        email = info['row_data']['Email']
+                        updated = False
+
+                        if website and 'facebook.com' not in website.lower() and 'instagram.com' not in website.lower():
+                            free_status.markdown(f"📧 ({idx+1}/{len(saved_rows_info)}) Extracting email from {website[:50]}...")
+                            extracted_email, fb_url = extract_email_from_website(website, proxy_string=proxy_text)
+                            if extracted_email:
+                                email = extracted_email
+                                info['row_data']['Email'] = email
+                                emails_found += 1
+                                updated = True
+                            if fb_url and not facebook_url:
+                                facebook_url = fb_url
+                                info['row_data']['Facebook URL'] = facebook_url
+                                updated = True
+
+                        if facebook_url and (not website or not email):
+                            free_status.markdown(f"({idx+1}/{len(saved_rows_info)}) Extracting data from Facebook page...")
+                            fb_website, fb_email = extract_website_from_facebook(facebook_url, proxy_string=proxy_text)
+                            if fb_website and not website:
+                                website = fb_website
+                                info['row_data']['Website'] = website
+                                updated = True
+                            if fb_email and not email:
+                                email = fb_email
+                                info['row_data']['Email'] = email
+                                emails_found += 1
+                                updated = True
+
+                        if website and not email and 'facebook.com' not in website.lower():
+                            free_status.markdown(f"📧 ({idx+1}/{len(saved_rows_info)}) Extracting email from {website[:50]}...")
+                            extracted_email, _ = extract_email_from_website(website, proxy_string=proxy_text)
+                            if extracted_email:
+                                email = extracted_email
+                                info['row_data']['Email'] = email
+                                emails_found += 1
+                                updated = True
+
+                        if updated:
+                            rd = info['row_data']
+                            updated_row = [
+                                rd["Name"], rd["Phone"], rd["Website"], rd["Email"],
+                                rd["Facebook URL"], rd["Category"], rd["Address"],
+                                rd["Google Maps URL"], str(rd["Rating"]), str(rd["Reviews"]), str(rd["Photos"]), rd["Timestamp"], rd["Source"]
+                            ]
+                            enrich_updates.append((info['row_num'], updated_row))
+
+                        if len(enrich_updates) >= 25:
+                            free_status.markdown(f"Updating {len(enrich_updates)} enriched rows in Google Sheets...")
+                            update_rows_batch(enrich_updates, sheet_name=SHEET_FREE_MODE)
+                            enrich_updates = []
+
+                    if enrich_updates:
+                        free_status.markdown(f"Updating final {len(enrich_updates)} enriched rows in Google Sheets...")
+                        update_rows_batch(enrich_updates, sheet_name=SHEET_FREE_MODE)
+
+                free_progress.progress(1.0)
+                running_indicator.markdown("**STOPPED** - Search complete")
+                source_dashboard.markdown(f"```\n{get_source_summary()}\n```")
+                free_status.markdown(f"Free Mode complete! Found **{free_mode_found}** leads from {len(selected_free_sources)} sources")
         
         if batch_rows:
             with st.spinner("💾 Saving final leads..."):

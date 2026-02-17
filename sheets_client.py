@@ -103,6 +103,34 @@ def append_to_sheet(rows, sheet_name: str = None):
         return 0
 
 
+def update_rows_batch(updates: list, sheet_name: str = None):
+    if not updates:
+        return 0
+    try:
+        if sheet_name:
+            ensure_sheet_exists(sheet_name)
+        service = get_sheets_service()
+        data = []
+        for row_num, row_data in updates:
+            range_name = f"'{sheet_name}'!A{row_num}:M{row_num}" if sheet_name else f"Sheet1!A{row_num}:M{row_num}"
+            data.append({
+                'range': range_name,
+                'values': [row_data]
+            })
+        body = {
+            'valueInputOption': 'RAW',
+            'data': data
+        }
+        service.spreadsheets().values().batchUpdate(
+            spreadsheetId=_get_spreadsheet_id(),
+            body=body
+        ).execute()
+        return len(updates)
+    except Exception as e:
+        print(f"Error updating rows: {e}")
+        return 0
+
+
 def initialize_sheet_headers(sheet_name: str = None, include_email=False, include_facebook=False):
     try:
         if sheet_name:

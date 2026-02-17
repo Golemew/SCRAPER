@@ -88,8 +88,8 @@ class SourceStats:
     def __init__(self):
         self.stats = {}
         self.disabled_sources = set()
-        self.failure_threshold = 3
-        self.zero_results_threshold = 5
+        self.failure_threshold = 15
+        self.zero_results_threshold = 10
         self._lock = threading.Lock()
 
     def init_source(self, source_key: str, source_name: str):
@@ -145,8 +145,10 @@ class SourceStats:
 
     def _check_disable(self, source_key: str):
         s = self.stats.get(source_key, {})
-        total_fails = s.get('errors', 0) + s.get('captcha', 0) + s.get('timeout', 0) + s.get('blocked', 0)
-        if total_fails >= self.failure_threshold:
+        hard_fails = s.get('errors', 0) + s.get('captcha', 0) + s.get('blocked', 0)
+        timeouts = s.get('timeout', 0)
+        weighted_score = hard_fails + (timeouts * 0.5)
+        if weighted_score >= self.failure_threshold:
             self.disable_source(source_key, 'too many failures')
         elif s.get('zero_results', 0) >= self.zero_results_threshold:
             self.disable_source(source_key, 'no results')
@@ -895,6 +897,12 @@ def search_all_free_sources(
             _thread_proxy.proxy = get_proxy()
         return _thread_proxy.proxy
 
+    def _rotate_thread_proxy():
+        if not has_proxies():
+            return None
+        _thread_proxy.proxy = get_proxy()
+        return _thread_proxy.proxy
+
     def process_task(task):
         nonlocal qualified_count, completed_tasks
         if stop_event.is_set():
@@ -903,6 +911,10 @@ def search_all_free_sources(
         source_key, category, location = task
         dedicated_proxy = _get_thread_proxy()
         results = _search_task(source_key, category, location, results_per_source, source_stats, stop_event, dedicated_proxy=dedicated_proxy)
+        if not results and has_proxies():
+            s = source_stats.stats.get(source_key, {})
+            if s.get('errors', 0) + s.get('blocked', 0) + s.get('timeout', 0) + s.get('captcha', 0) > 0:
+                _rotate_thread_proxy()
 
         if stop_event.is_set():
             return
